@@ -1,0 +1,24 @@
+name: Site build check
+
+# Builds the site on pull requests that touch it. Publishing is separate: see pages.yml.
+on:
+  pull_request:
+    branches: [main]
+    paths: ['site/**']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: peaceiris/actions-hugo@v3
+        with:
+          hugo-version: "0.163.1"   # keep in step with pages.yml
+          extended: true
+      - run: hugo --source site --gc --minify

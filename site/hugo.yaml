@@ -1,0 +1,55 @@
+baseURL: "https://david-williston.github.io/cambio/"
+title: Cambio
+theme: PaperMod
+
+defaultContentLanguage: en
+defaultContentLanguageInSubdir: false   # English at /, Spanish at /es/
+
+enableRobotsTXT: true
+relativeURLs: false
+
+markup:
+  goldmark:
+    renderer:
+      unsafe: true   # the home page uses a few <div> wrappers
+
+minify:
+  disableXML: true
+
+params:
+  env: production
+  author: David Williston
+  defaultTheme: auto
+  ShowReadingTime: false
+  ShowShareButtons: false
+  ShowPostNavLinks: false
+  ShowBreadCrumbs: false
+  ShowCodeCopyButtons: false
+  displayFullLangName: true
+  githubURL: https://github.com/david-williston/cambio
+  label:
+    text: Cambio
+  assets:
+    theme_color: "#2E7D5B"
+
+languages:
+  en:
+    label: English
+    locale: en
+    weight: 1
+    params:
+      description: "Feel the price, not the math. A currency converter for travellers."
+    menu:
+      main:
+        - {identifier: privacy, name: Privacy, url: privacy/, weight: 10}
+        - {identifier: github, name: GitHub, url: "https://github.com/david-williston/cambio", weight: 20}
+  es:
+    label: Español
+    locale: es
+    weight: 2
+    params:
+      description: "Siente el precio, no las cuentas. Un conversor de monedas para viajeros."
+    menu:
+      main:
+        - {identifier: privacy, name: Privacidad, url: privacy/, weight: 10}
+        - {identifier: github, name: GitHub, url: "https://github.com/david-williston/cambio", weight: 20}

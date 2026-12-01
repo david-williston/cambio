@@ -50,3 +50,7 @@ Cambio is offline-first and fetches at most once per local calendar day:
 
 The code is in `lib/data/rate_repository.dart` (fetch, cache, calendar-day rule; injectable HTTP
 client and clock) and `lib/logic/rate_controller.dart` (a `ChangeNotifier` for the UI).
+
+## Website
+
+The project site (Hugo + PaperMod, English and Spanish) lives in `site/` and is published to GitHub Pages at https://david-williston.github.io/cambio/. Build it locally with `hugo --source site --minify` (clone with `--recurse-submodules` for the theme).

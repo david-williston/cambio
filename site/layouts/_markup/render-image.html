@@ -1,0 +1,2 @@
+{{- $u := urls.Parse .Destination -}}
+<img src="{{ if $u.Scheme }}{{ .Destination | safeURL }}{{ else }}{{ .Destination | relURL }}{{ end }}" alt="{{ .PlainText }}"{{ with .Title }} title="{{ . }}"{{ end }} loading="lazy">
