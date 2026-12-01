@@ -14,7 +14,7 @@ class Strings {
   static const adName = 'straycats.love';
   static const adTagline =
       'An open-source, non-profit project to make caring for cats easier.';
-  static const adUrl = 'https://straycats.love/';
+  static const adUrl = 'https://straycats.love/?ref=cambio';
 
   static const approxOffline = 'Approximate rates (offline)';
 
