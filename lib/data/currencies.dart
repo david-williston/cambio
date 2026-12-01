@@ -24,8 +24,6 @@ class CurrencyInfo {
     required this.code,
     required this.name,
     required this.flag,
-    required this.symbol,
-    this.qualifiedSymbol,
     required this.seedUnitsPerCad,
     this.roundTiers = const [],
     required this.steps,
@@ -40,11 +38,6 @@ class CurrencyInfo {
   final String code;
   final String name;
   final String flag;
-  final String symbol;
-
-  /// Dollar-sign currencies also have an unambiguous form (CA$, MX$), shown
-  /// when the pair has two of them. See [symbolFor].
-  final String? qualifiedSymbol;
 
   /// Bundled fallback rate: units of this currency per 1 CAD. Used only
   /// before any live rate has been fetched.
@@ -85,8 +78,6 @@ const cad = CurrencyInfo(
   code: 'CAD',
   name: 'Canadian dollar',
   flag: '🇨🇦',
-  symbol: r'$',
-  qualifiedSymbol: r'CA$',
   seedUnitsPerCad: 1,
   steps: [1, 2, 3, 5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 100, 150, 200],
   extras: [1, 2, 150, 200],
@@ -137,7 +128,6 @@ const jpy = CurrencyInfo(
   code: 'JPY',
   name: 'Japanese yen',
   flag: '🇯🇵',
-  symbol: '¥',
   seedUnitsPerCad: 110,
   steps: [
     100, 200, 300, 500, 700, 1000, 1500, 2000, 2500, 3000, 4000, 5000,
@@ -162,8 +152,6 @@ const mxn = CurrencyInfo(
   code: 'MXN',
   name: 'Mexican peso',
   flag: '🇲🇽',
-  symbol: r'$',
-  qualifiedSymbol: r'MX$',
   seedUnitsPerCad: 13,
   steps: [
     10, 20, 30, 50, 70, 100, 150, 200, 300, 400, 500, 700, 1000, 1500, 2000,
@@ -222,7 +210,6 @@ const eur = CurrencyInfo(
   code: 'EUR',
   name: 'Euro',
   flag: '🇪🇺',
-  symbol: '€',
   seedUnitsPerCad: 0.65,
   steps: [1, 2, 3, 5, 7, 10, 15, 20, 25, 30, 40, 50, 70, 100, 150],
   extras: [1, 2, 3, 30, 150],
@@ -275,8 +262,6 @@ const usd = CurrencyInfo(
   code: 'USD',
   name: 'US dollar',
   flag: '🇺🇸',
-  symbol: r'$',
-  qualifiedSymbol: r'US$',
   seedUnitsPerCad: 0.71,
   steps: [1, 2, 3, 5, 7, 10, 15, 20, 25, 30, 40, 50, 60, 75, 100, 150],
   extras: [1, 3, 150],
@@ -330,8 +315,6 @@ const cop = CurrencyInfo(
   code: 'COP',
   name: 'Colombian peso',
   flag: '🇨🇴',
-  symbol: r'$',
-  qualifiedSymbol: r'COL$',
   seedUnitsPerCad: 2450,
   steps: [
     2000,
@@ -404,7 +387,6 @@ const brl = CurrencyInfo(
   code: 'BRL',
   name: 'Brazilian real',
   flag: '🇧🇷',
-  symbol: r'R$',
   seedUnitsPerCad: 3.9,
   steps: [
     1,
@@ -484,7 +466,6 @@ const pen = CurrencyInfo(
   code: 'PEN',
   name: 'Peruvian sol',
   flag: '🇵🇪',
-  symbol: r'S/',
   seedUnitsPerCad: 2.45,
   steps: [1, 2, 3, 5, 7, 10, 15, 20, 30, 40, 50, 70, 100, 150, 200, 300, 500],
   extras: [3, 5, 30, 300, 500],
@@ -533,7 +514,6 @@ const etb = CurrencyInfo(
   code: 'ETB',
   name: 'Ethiopian birr',
   flag: '🇪🇹',
-  symbol: r'Br',
   seedUnitsPerCad: 113,
   steps: [
     10,
@@ -615,11 +595,6 @@ final currencies = <String, CurrencyInfo>{
 Map<String, double> get bundledUnitsPerCad => {
   for (final c in currencies.values) c.code: c.seedUnitsPerCad,
 };
-
-/// The symbol to print for [c] next to [other]: "CA\$" / "MX\$" when both
-/// sides share the plain symbol, otherwise just the plain one.
-String symbolFor(CurrencyInfo c, CurrencyInfo other) =>
-    c.symbol == other.symbol ? (c.qualifiedSymbol ?? c.code) : c.symbol;
 
 /// How many [foreign] units one [home] unit buys. [table] is units per 1 CAD
 /// (defaults to the bundled fallback).

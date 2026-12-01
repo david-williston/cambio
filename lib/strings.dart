@@ -10,16 +10,27 @@ class Strings {
   static const done = 'Done';
   static const enterAmount = 'Tap to enter';
 
-  static const approxOffline = 'Approximate rate (offline)';
+  static const adMaker = 'From the maker of Cambio';
+  static const adName = 'straycats.love';
+  static const adTagline =
+      'An open-source, non-profit project to make caring for cats easier.';
+  static const adUrl = 'https://straycats.love/';
 
-  /// "1 CAD = 111.8 JPY · ExchangeRate-API, 30 Nov" (the attribution its
-  /// terms require: "Rates by Exchange Rate API", exchangerate-api.com).
-  static String rateLine(
-    String home,
-    String rate,
-    String foreign,
-    String date,
-  ) => '1 $home = $rate $foreign · ExchangeRate-API, $date';
+  static const approxOffline = 'Approximate rates (offline)';
+
+  /// "ExchangeRate-API · 30 Nov" (the attribution its terms require: "Rates
+  /// by Exchange Rate API", exchangerate-api.com).
+  static String rateSource(String date) =>
+      date.isEmpty ? 'ExchangeRate-API' : 'ExchangeRate-API · $date';
+
+  /// Spoken summary of the ticker: "Rates against CAD: JPY 111.8, up 0.3%".
+  static String tickerSummary(String home, String items) =>
+      'Rates against 1 $home: $items';
+  static String tickerItem(String code, String rate, String change) =>
+      change.isEmpty ? '$code $rate' : '$code $rate, $change';
+  static String up(String pct) => 'up $pct';
+  static String down(String pct) => 'down $pct';
+  static const unchanged = 'unchanged';
 
   /// Added to the rate line when the saved rate is old.
   static String savedAgo(String ago) => 'saved $ago ago';

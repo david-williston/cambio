@@ -1,33 +1,41 @@
+import 'dart:math' as math;
+
 import 'package:intl/intl.dart';
 
 import '../data/rate_repository.dart';
 import '../strings.dart';
 
-/// The one-line, quiet description of where the rate comes from. "saved N
-/// ago" is added only when the rates are from an earlier local day.
-String rateStatus(RateSnapshot s, String home, String foreign, DateTime now) {
+/// The tiny static line under the ticker: where the rates come from, plus
+/// "saved N ago" when they are from an earlier local day.
+String rateProvenance(RateSnapshot s, DateTime now) {
   final at = s.fetchedAt;
   if (s.source == RateSource.bundled || at == null) {
     return Strings.approxOffline;
   }
-  var from = home, to = foreign, r = s.rate(home, foreign);
-  if (r < 1) {
-    // Read it the friendly way round: 1 CAD = 111.8 JPY, not 1 JPY = 0.0089.
-    from = foreign;
-    to = home;
-    r = s.rate(foreign, home);
-  }
   final date = s.apiDate == null ? '' : _day(DateTime.parse(s.apiDate!));
-  var line = Strings.rateLine(
-    from,
-    NumberFormat(r < 10 ? '#,##0.00' : '#,##0.0', 'en').format(r),
-    to,
-    date,
-  );
+  var line = Strings.rateSource(date);
   if (_startOfDay(at).isBefore(_startOfDay(now))) {
     line += ' · ${Strings.savedAgo(_ago(now.difference(at)))}';
   }
   return line;
+}
+
+/// 1 home in foreign, with sensible precision: 111.8, 13.79, 0.7100.
+String formatRate(double r) {
+  if (r >= 100) return NumberFormat('#,##0.0', 'en').format(r);
+  if (r >= 1) return NumberFormat('#,##0.00', 'en').format(r);
+  if (r <= 0 || !r.isFinite) return '0';
+  // Three significant digits below 1.
+  final lead = (-(math.log(r) / math.ln10)).ceil(); // 0.71 -> 1, 0.0089 -> 3
+  return r.toStringAsFixed(lead + 2);
+}
+
+/// Day change as shown in the ticker: "▲0.3%", "▼0.1%", or null for "—"
+/// (no history, or under 0.05%).
+({String arrow, String text})? formatChange(double? pct) {
+  if (pct == null || pct.abs() < 0.05) return null;
+  final text = '${pct.abs().toStringAsFixed(pct.abs() >= 10 ? 0 : 1)}%';
+  return (arrow: pct > 0 ? '▲' : '▼', text: text);
 }
 
 DateTime _startOfDay(DateTime t) {

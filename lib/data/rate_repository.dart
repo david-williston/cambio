@@ -16,6 +16,8 @@ class RateSnapshot {
     required this.source,
     this.apiDate,
     this.fetchedAt,
+    this.previousUnitsPerCad,
+    this.previousDate,
   });
 
   final Map<String, double> unitsPerCad;
@@ -27,8 +29,37 @@ class RateSnapshot {
   /// When this device fetched the rates; null for the bundled fallback.
   final DateTime? fetchedAt;
 
+  /// The rate table from the last earlier day we fetched, if we have one.
+  /// Never invented: null on the first day and for the bundled fallback.
+  final Map<String, double>? previousUnitsPerCad;
+
+  /// The day [previousUnitsPerCad] is from (yyyy-MM-dd).
+  final String? previousDate;
+
   double rate(String home, String foreign) =>
       rateFor(home, foreign, unitsPerCad);
+
+  /// Percent change of 1 [home] in [foreign] since the previous snapshot:
+  /// positive means the home currency now buys more. Null with no history.
+  double? changePct(String home, String foreign) {
+    final p = previousUnitsPerCad;
+    if (p == null || !p.containsKey(home) || !p.containsKey(foreign)) {
+      return null;
+    }
+    final before = rateFor(home, foreign, p);
+    if (!before.isFinite || before <= 0) return null;
+    return (rate(home, foreign) / before - 1) * 100;
+  }
+
+  RateSnapshot withPrevious(Map<String, double>? rates, String? date) =>
+      RateSnapshot(
+        unitsPerCad: unitsPerCad,
+        source: source,
+        apiDate: apiDate,
+        fetchedAt: fetchedAt,
+        previousUnitsPerCad: rates,
+        previousDate: date,
+      );
 }
 
 /// Fetches, caches and ages exchange rates. No UI, no global state: the
@@ -81,11 +112,22 @@ class RateRepository {
       // A cache from before a currency was added is incomplete: ignore it.
       if (!_wanted.every(rates.containsKey)) return null;
       final ms = m['fetchedAt'] as int;
+      Map<String, double>? prev;
+      try {
+        final pr = _ratesFrom(m['prevRates']);
+        if (_wanted.every(pr.containsKey)) {
+          prev = {...bundledUnitsPerCad, ...pr};
+        }
+      } catch (_) {
+        prev = null; // No (or unreadable) history: just no day change.
+      }
       return RateSnapshot(
         unitsPerCad: {...bundledUnitsPerCad, ...rates},
         source: RateSource.cache,
         apiDate: m['date'] as String?,
         fetchedAt: DateTime.fromMillisecondsSinceEpoch(ms),
+        previousUnitsPerCad: prev,
+        previousDate: prev == null ? null : m['prevDate'] as String?,
       );
     } catch (_) {
       return null;
@@ -133,7 +175,8 @@ class RateRepository {
     if (res.statusCode != 200) {
       throw http.ClientException('HTTP ${res.statusCode}', uri);
     }
-    final snap = parse(res.body, wanted);
+    final fresh = parse(res.body, wanted);
+    final snap = _rotate(await loadCached(), fresh);
     await _save(snap);
     return snap;
   }
@@ -145,6 +188,21 @@ class RateRepository {
     } catch (_) {
       return fallback;
     }
+  }
+
+  /// Keeps yesterday's table as the baseline for the day change: when the
+  /// saved rates are from an earlier local day they become the previous
+  /// snapshot; on the same day the existing baseline is kept as it is.
+  RateSnapshot _rotate(RateSnapshot? old, RateSnapshot fresh) {
+    if (old == null) return fresh;
+    final oldAt = old.fetchedAt!.toLocal();
+    if (_day(oldAt).isBefore(_day(fresh.fetchedAt!.toLocal()))) {
+      return fresh.withPrevious(
+        old.unitsPerCad,
+        old.apiDate ?? _isoDay(oldAt.millisecondsSinceEpoch ~/ 1000),
+      );
+    }
+    return fresh.withPrevious(old.previousUnitsPerCad, old.previousDate);
   }
 
   Future<void> _save(RateSnapshot s) async {
@@ -159,6 +217,13 @@ class RateRepository {
           },
           'date': s.apiDate,
           'fetchedAt': s.fetchedAt!.millisecondsSinceEpoch,
+          if (s.previousUnitsPerCad != null) ...{
+            'prevRates': {
+              for (final e in s.previousUnitsPerCad!.entries)
+                if (e.key != 'CAD') e.key: e.value,
+            },
+            'prevDate': s.previousDate,
+          },
         }),
       );
     } catch (_) {

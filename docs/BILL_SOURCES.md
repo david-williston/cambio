@@ -25,3 +25,8 @@ Personal-use app. Not for redistribution without checking these terms.
   check them before redistributing.
 - `etb_*.png`: copied from Effectivo's local previews. The 2020-series 10, 50, 100 and 200 are
   CC0 scans from Wikimedia Commons; the source of the older 5 and 1 is not recorded.
+
+# Other artwork
+
+- `assets/brand/straycats-logo.png`: the Stray Cats logo (with sticker outline), from the Stray
+  Cats brand kit (straycats.love), the maker's own non-profit project. Resized to 600px.

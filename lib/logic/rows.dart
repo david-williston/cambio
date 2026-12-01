@@ -48,6 +48,18 @@ int _roundTo(double v, CurrencyInfo c) {
   return r < step ? step : r;
 }
 
+/// A non-banknote row is dropped when its converted side, once rounded, is off
+/// by more than this fraction (so CA$1 ≈ €0.65 → 1 and €1 ≈ CA$1.54 → 2 go,
+/// while €2 ≈ CA$3.08 → 3 and 2.5 → 3 stay). 25% sits between 20% (still reads
+/// as "about") and 29% (1.4 → 1, which misleads).
+const double maxRoundingError = 0.25;
+
+bool _meaningful(double exact, int rounded, bool isBill) {
+  if (isBill) return true;
+  if (rounded <= 0) return false;
+  return (rounded - exact).abs() / exact <= maxRoundingError;
+}
+
 /// Builds the merged, value-ordered list for [home] against [foreign].
 /// [rate] is foreign units per one home unit.
 ///
@@ -65,12 +77,15 @@ List<PriceRow> buildRows({
   for (final v in foreign.steps) {
     final h = v / rate;
     if (h < home.minValue || h > home.maxValue) continue;
+    final approx = _roundTo(h, home);
+    final bill = foreign.bills.contains(v);
+    if (!_meaningful(h, approx, bill)) continue;
     rows.add(
       PriceRow(
         exactSide: ExactSide.foreign,
         exact: v,
-        approx: _roundTo(h, home),
-        isBill: foreign.bills.contains(v),
+        approx: approx,
+        isBill: bill,
         homeValue: h,
         isExact: _isWhole(h, home.stepFor(h)),
       ),
@@ -80,12 +95,15 @@ List<PriceRow> buildRows({
   final homeValues = {...home.bills, ...home.extras};
   for (final v in homeValues) {
     if (v < home.minValue || v > home.maxValue) continue;
+    final approx = _roundTo(v * rate, foreign);
+    final bill = home.bills.contains(v);
+    if (!_meaningful(v * rate, approx, bill)) continue;
     rows.add(
       PriceRow(
         exactSide: ExactSide.home,
         exact: v,
-        approx: _roundTo(v * rate, foreign),
-        isBill: home.bills.contains(v),
+        approx: approx,
+        isBill: bill,
         homeValue: v.toDouble(),
         isExact: _isWhole(v * rate, foreign.stepFor(v * rate)),
       ),
@@ -123,7 +141,28 @@ List<PriceRow> buildRows({
       kept.removeLast();
     }
   }
-  return kept;
+
+  // Rounding can make two rows read the same; keep the banknote row, else the
+  // foreign-exact one.
+  final out = <PriceRow>[];
+  final at = <String, int>{};
+  for (final r in kept) {
+    final key = '${r.homeAmount}|${r.foreignAmount}';
+    final i = at[key];
+    if (i == null) {
+      at[key] = out.length;
+      out.add(r);
+      continue;
+    }
+    final prev = out[i];
+    final better =
+        (r.isBill && !prev.isBill) ||
+        (r.isBill == prev.isBill &&
+            r.exactSide == ExactSide.foreign &&
+            prev.exactSide == ExactSide.home);
+    if (better) out[i] = r;
+  }
+  return out;
 }
 
 /// Exact whole-number conversion for the calculator.

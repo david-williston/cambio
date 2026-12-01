@@ -6,6 +6,7 @@ List<PriceRow> cadHome() =>
     buildRows(home: cad, foreign: jpy, rate: rateFor('CAD', 'JPY'));
 
 void main() {
+  pairsTest();
   test('rows are ordered by home value', () {
     final v = cadHome().map((r) => r.homeValue).toList();
     expect(v, orderedEquals([...v]..sort()));
@@ -228,21 +229,6 @@ void main() {
     });
   });
 
-  test('symbols: CA\$ / MX\$ only when both sides are dollars', () {
-    expect(symbolFor(cad, mxn), r'CA$');
-    expect(symbolFor(mxn, cad), r'MX$');
-    expect(symbolFor(cad, jpy), r'$');
-    expect(symbolFor(jpy, cad), '¥');
-    expect(symbolFor(mxn, jpy), r'$');
-    expect(symbolFor(cad, eur), r'$');
-    expect(symbolFor(eur, mxn), '€');
-    expect(symbolFor(usd, cad), r'US$');
-    expect(symbolFor(cop, mxn), r'COL$');
-    expect(symbolFor(cop, brl), r'$');
-    expect(symbolFor(brl, usd), r'R$');
-    expect(symbolFor(pen, etb), 'S/');
-  });
-
   test('every currency is complete: notes have looks, seed rate set', () {
     for (final c in currencies.values) {
       expect(c.seedUnitsPerCad, greaterThan(0), reason: c.code);
@@ -299,5 +285,39 @@ void main() {
     expect(row(1).approx, 2400); // 2,444.7
     expect(row(5).approx, 12000); // 12,223.5 -> 500s
     expect(row(50).approx, 122000); // 122,235 -> 1,000s
+  });
+}
+
+void pairsTest() {
+  test('every pair, both ways, reads cleanly at the seed rates', () {
+    for (final h in currencies.values) {
+      for (final f in currencies.values) {
+        if (h.code == f.code) continue;
+        final label = '${h.code}->${f.code}';
+        final rows = buildRows(
+          home: h,
+          foreign: f,
+          rate: rateFor(h.code, f.code),
+        );
+        expect(rows.length, greaterThanOrEqualTo(10), reason: label);
+        final seen = <String>{};
+        int? ph, pf;
+        for (final r in rows) {
+          expect(r.homeAmount, greaterThan(0), reason: label);
+          expect(r.foreignAmount, greaterThan(0), reason: label);
+          expect(
+            seen.add('${r.homeAmount}|${r.foreignAmount}'),
+            isTrue,
+            reason: '$label duplicate ${r.homeAmount} ≈ ${r.foreignAmount}',
+          );
+          if (ph != null) {
+            expect(r.homeAmount, greaterThanOrEqualTo(ph), reason: label);
+            expect(r.foreignAmount, greaterThanOrEqualTo(pf!), reason: label);
+          }
+          ph = r.homeAmount;
+          pf = r.foreignAmount;
+        }
+      }
+    }
   });
 }

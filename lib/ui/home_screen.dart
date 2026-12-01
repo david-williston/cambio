@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/currencies.dart';
 import '../logic/currency_choice.dart';
@@ -8,8 +9,9 @@ import '../logic/rows.dart';
 import '../strings.dart';
 import 'bill_chip.dart';
 import 'currency_picker.dart';
+import 'glint.dart';
 import 'number_pad.dart';
-import 'rate_status.dart';
+import 'rate_ticker.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.rates});
@@ -72,8 +74,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) _rates.refresh();
   }
 
+  double _swapTurns = 0;
+
   void _swap() {
     setState(() {
+      _swapTurns += 0.5;
       final h = home;
       home = foreign;
       foreign = h;
@@ -103,6 +108,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         foreign = c;
       }
       // Digits typed in the old currency would mislead: start clean.
+      digits = '';
+    });
+    CurrencyChoice.save(home, foreign);
+  }
+
+  /// A ticker tap: same as choosing it in the foreign picker.
+  void _selectForeign(CurrencyInfo c) {
+    if (c.code == foreign.code || c.code == home.code) return;
+    setState(() {
+      foreign = c;
       digits = '';
     });
     CurrencyChoice.save(home, foreign);
@@ -168,7 +183,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     width: 64,
                     height: 64,
                   ),
-                  icon: const Icon(Icons.swap_horiz),
+                  icon: AnimatedRotation(
+                    turns: _swapTurns,
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 250),
+                    curve: Curves.easeInOut,
+                    child: const Icon(Icons.swap_horiz),
+                  ),
                 ),
               ),
             ),
@@ -183,39 +205,46 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-            child: Text(
-              rateStatus(
-                _rates.snapshot,
-                home.code,
-                foreign.code,
-                _rates.repository.now(),
-              ),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
+          RateTicker(
+            snapshot: _rates.snapshot,
+            home: home.code,
+            foreign: foreign.code,
+            onSelect: _selectForeign,
           ),
           Expanded(
             child: RefreshIndicator(
               onRefresh: () => _rates.refresh(force: true),
-              child: ListView.separated(
+              child: ListView.builder(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                itemCount: rows.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 4),
-                itemBuilder: (_, i) => _RowTile(
-                  row: rows[i],
-                  home: home,
-                  foreign: foreign,
-                  fmt: fmt,
-                ),
+                // Stray Cats cards: compact at the start and middle, full at the
+                // end. Rows keep their own count for the ledger bands.
+                itemCount: rows.length + 3,
+                itemBuilder: (_, i) {
+                  final mid = rows.length ~/ 2;
+                  if (i == 0 || i == mid + 1) {
+                    return const _StrayCatsCard(compact: true);
+                  }
+                  if (i == rows.length + 2) return const _StrayCatsCard();
+                  final n = i <= mid ? i - 1 : i - 2;
+                  return ColoredBox(
+                    // Ledger bands: every other row (bill and numbers
+                    // together) gets a faint full-width tint.
+                    color: n.isOdd
+                        ? Theme.of(context).colorScheme.primary
+                              .withValues(alpha: 0.05)
+                        : Colors.transparent,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: _RowTile(
+                        glintKey: (home.code, foreign.code, rate),
+                        row: rows[n],
+                        home: home,
+                        foreign: foreign,
+                        fmt: fmt,
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
           ),
@@ -226,6 +255,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   static const _centreWidth = 72.0;
+
+  /// Row numbers: as big as the widest everyday row (CAD to JPY) allows on a
+  /// 412dp phone; wider ones (COP) shrink a little, per row.
+  static const _rowSize = 44.0;
 
   static const _head = TextStyle(fontSize: 30, fontWeight: FontWeight.w900);
 
@@ -271,8 +304,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ),
             child: Row(
               children: [
-                // Symbol and amount shrink together, so a long symbol
-                // (CA\$, COL\$) never pushes the field past its width.
+                // Code and amount shrink together, so a wide amount never
+                // pushes the field past its width.
                 Expanded(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
@@ -283,9 +316,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       textBaseline: TextBaseline.alphabetic,
                       children: [
                         Text(
-                          symbolFor(c, other),
+                          c.code,
                           style: TextStyle(
-                            fontSize: 26,
+                            fontSize: 16,
                             color: scheme.onSurfaceVariant,
                             fontWeight: FontWeight.w700,
                           ),
@@ -314,14 +347,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ),
                   ),
                 ),
-                if (text.isNotEmpty)
-                  Text(
-                    c.code,
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
               ],
             ),
           ),
@@ -371,12 +396,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
 class _RowTile extends StatelessWidget {
   const _RowTile({
+    required this.glintKey,
     required this.row,
     required this.home,
     required this.foreign,
     required this.fmt,
   });
 
+  /// Changes when the pair or the rate does: the "=" / "≈" shines.
+  final Object glintKey;
   final PriceRow row;
   final CurrencyInfo home;
   final CurrencyInfo foreign;
@@ -393,14 +421,15 @@ class _RowTile extends StatelessWidget {
 
     TextStyle styleFor(bool exact) => exact
         ? TextStyle(
-            fontSize: 34,
+            fontSize: _HomeScreenState._rowSize,
             fontWeight: FontWeight.w800,
             color: scheme.onSurface,
           )
-        : TextStyle(fontSize: 34, fontWeight: FontWeight.w700, color: dim);
-
-    String label(CurrencyInfo c, CurrencyInfo other, int amount) =>
-        '${symbolFor(c, other)}${fmt.format(amount)}';
+        : TextStyle(
+            fontSize: _HomeScreenState._rowSize,
+            fontWeight: FontWeight.w700,
+            color: dim,
+          );
 
     return Padding(
       padding: const EdgeInsets.only(top: 26, bottom: 18),
@@ -414,7 +443,11 @@ class _RowTile extends StatelessWidget {
           // factor for both sides keeps the two numbers the same size.
           double widthOf(String text, TextStyle style) {
             final tp = TextPainter(
-              text: TextSpan(text: text, style: style),
+              text: TextSpan(
+                text: text,
+                // Measure in the real font (Nunito), not the fallback.
+                style: DefaultTextStyle.of(context).style.merge(style),
+              ),
               textDirection: textDir,
               textScaler: scaler,
               maxLines: 1,
@@ -424,8 +457,8 @@ class _RowTile extends StatelessWidget {
             return w;
           }
 
-          final homeText = label(home, foreign, row.homeAmount);
-          final foreignText = label(foreign, home, row.foreignAmount);
+          final homeText = fmt.format(row.homeAmount);
+          final foreignText = fmt.format(row.foreignAmount);
           final homeStyle = styleFor(homeExact);
           final foreignStyle = styleFor(!homeExact);
           final widest = [
@@ -434,13 +467,27 @@ class _RowTile extends StatelessWidget {
           ].reduce((a, b) => a > b ? a : b);
           final scale = widest > sideWidth ? sideWidth / widest * 0.98 : 1.0;
 
-          Text number(String text, TextStyle base, TextAlign align) => Text(
-            text,
-            maxLines: 1,
-            softWrap: false,
-            textAlign: align,
-            style: base.copyWith(fontSize: base.fontSize! * scale),
-          );
+          final reduced = MediaQuery.disableAnimationsOf(context);
+          Widget number(String text, TextStyle base, TextAlign align) {
+            final at = align == TextAlign.left
+                ? Alignment.centerLeft
+                : Alignment.centerRight;
+            return AnimatedSwitcher(
+              duration: reduced
+                  ? Duration.zero
+                  : const Duration(milliseconds: 250),
+              layoutBuilder: (current, previous) =>
+                  Stack(alignment: at, children: [...previous, ?current]),
+              child: Text(
+                text,
+                key: ValueKey(text),
+                maxLines: 1,
+                softWrap: false,
+                textAlign: align,
+                style: base.copyWith(fontSize: base.fontSize! * scale),
+              ),
+            );
+          }
 
           final hasBill = row.isBill;
           // A bill sits on its own line, anchored to its side, so it may use
@@ -451,8 +498,10 @@ class _RowTile extends StatelessWidget {
           final billW = bothBills
               ? ((box.maxWidth - 8) / 2).clamp(60.0, 400.0)
               : (box.maxWidth * 0.7).clamp(60.0, 400.0);
-          Widget chip(CurrencyInfo c, int amount) =>
-              BillChip(currency: c, value: amount, width: billW);
+          Widget chip(CurrencyInfo c, int amount) => Glint(
+            idleEvery: const Duration(seconds: 7),
+            child: BillChip(currency: c, value: amount, width: billW),
+          );
           return Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -491,13 +540,18 @@ class _RowTile extends StatelessWidget {
                   Expanded(child: number(homeText, homeStyle, TextAlign.left)),
                   SizedBox(
                     width: _HomeScreenState._centreWidth,
-                    child: Text(
-                      row.isExact ? '=' : '≈',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 34,
-                        fontWeight: FontWeight.w800,
-                        color: scheme.primary,
+                    child: Glint(
+                      trigger: glintKey,
+                      onAppear: false,
+                      strength: 0.7,
+                      child: Text(
+                        row.isExact ? '=' : '≈',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: _HomeScreenState._rowSize,
+                          fontWeight: FontWeight.w800,
+                          color: scheme.primary,
+                        ),
                       ),
                     ),
                   ),
@@ -509,6 +563,90 @@ class _RowTile extends StatelessWidget {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// A small note about the maker's other project: compact (one line) near the
+/// top and middle of the list, a full card at the very end.
+class _StrayCatsCard extends StatelessWidget {
+  const _StrayCatsCard({this.compact = false});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final muted = scheme.onSurface.withValues(alpha: 0.55);
+    final logo = Image.asset(
+      'assets/brand/straycats-logo.png',
+      height: compact ? 48 : 108,
+      semanticLabel: 'Stray Cats logo',
+    );
+    const name = Text(
+      Strings.adName,
+      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+    );
+    return Padding(
+      padding: compact
+          ? const EdgeInsets.symmetric(horizontal: 16, vertical: 6)
+          : const EdgeInsets.fromLTRB(16, 24, 16, 24),
+      child: Material(
+        color: scheme.primary.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => launchUrl(
+            Uri.parse(Strings.adUrl),
+            mode: LaunchMode.externalApplication,
+          ),
+          child: Padding(
+            padding: compact
+                ? const EdgeInsets.symmetric(horizontal: 12, vertical: 6)
+                : const EdgeInsets.all(16),
+            child: compact
+                ? Row(
+                    children: [
+                      logo,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            name,
+                            Text(
+                              Strings.adTagline,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 13, color: muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  )
+                : Column(
+                    children: [
+                      Text(
+                        Strings.adMaker,
+                        style: TextStyle(fontSize: 11, color: muted),
+                      ),
+                      const SizedBox(height: 8),
+                      logo,
+                      const SizedBox(height: 8),
+                      name,
+                      const SizedBox(height: 4),
+                      const Text(
+                        Strings.adTagline,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 14),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
       ),
     );
   }

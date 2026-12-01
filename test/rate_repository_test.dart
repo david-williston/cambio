@@ -156,7 +156,7 @@ void main() {
     expect(s.rate('CAD', 'EUR'), 0.65);
     expect(s.fetchedAt, isNull);
     expect(r.isFromEarlierDay(s), isTrue);
-    expect(rateStatus(s, 'CAD', 'JPY', clock), 'Approximate rate (offline)');
+    expect(rateProvenance(s, clock), 'Approximate rates (offline)');
   });
 
   test('calendar day: same day is fresh, from midnight it is not', () async {
@@ -222,39 +222,86 @@ void main() {
     });
   });
 
-  test('status line: today, swapped, earlier day', () async {
+  test('provenance line: today, earlier day', () async {
     final r = repo(MockClient((_) async => http.Response(_body, 200)));
     final s = await r.fetch();
     final day = DateTime.parse(s.apiDate!).day;
     expect(day, inInclusiveRange(29, 30)); // depends on the test machine's zone
     final date = '$day Nov';
     expect(
-      rateStatus(s, 'CAD', 'JPY', clock.add(const Duration(hours: 11))),
-      '1 CAD = 108.4 JPY · ExchangeRate-API, $date',
+      rateProvenance(s, clock.add(const Duration(hours: 11))),
+      'ExchangeRate-API · $date',
     );
     expect(
-      rateStatus(s, 'JPY', 'CAD', clock),
-      '1 CAD = 108.4 JPY · ExchangeRate-API, $date',
+      rateProvenance(s, DateTime(2026, 11, 29, 1)),
+      'ExchangeRate-API · $date · saved 13 hours ago',
     );
     expect(
-      rateStatus(s, 'CAD', 'MXN', clock),
-      '1 CAD = 12.9 MXN · ExchangeRate-API, $date',
+      rateProvenance(s, clock.add(const Duration(days: 3))),
+      'ExchangeRate-API · $date · saved 3 days ago',
     );
-    expect(
-      rateStatus(s, 'CAD', 'EUR', clock),
-      '1 EUR = 1.61 CAD · ExchangeRate-API, $date',
-    );
-    expect(
-      rateStatus(s, 'CAD', 'COP', clock),
-      '1 CAD = 2,444.7 COP · ExchangeRate-API, $date',
-    );
-    expect(
-      rateStatus(s, 'CAD', 'JPY', DateTime(2026, 11, 29, 1)),
-      '1 CAD = 108.4 JPY · ExchangeRate-API, $date · saved 13 hours ago',
-    );
-    expect(
-      rateStatus(s, 'CAD', 'JPY', clock.add(const Duration(days: 3))),
-      '1 CAD = 108.4 JPY · ExchangeRate-API, $date · saved 3 days ago',
-    );
+  });
+
+  group('day change', () {
+    String body(double jpy, double mxn) =>
+        '{"result":"success","base_code":"CAD","time_last_update_unix":1796000000,'
+        '"rates":{"CAD":1,"USD":0.7,"MXN":$mxn,"COP":2444.7,"BRL":3.89,'
+        '"PEN":2.44,"EUR":0.62,"ETB":113.6,"JPY":$jpy}}';
+
+    Future<RateSnapshot> fetchAt(DateTime at, String b) async {
+      clock = at;
+      return repo(MockClient((_) async => http.Response(b, 200))).fetch();
+    }
+
+    test('first ever day has no previous snapshot', () async {
+      final s = await fetchAt(DateTime(2026, 11, 28, 9), body(100, 10));
+      expect(s.previousUnitsPerCad, isNull);
+      expect(s.changePct('CAD', 'JPY'), isNull);
+      expect(formatChange(s.changePct('CAD', 'JPY')), isNull);
+    });
+
+    test('a new day rotates the old table into previous', () async {
+      await fetchAt(DateTime(2026, 11, 27, 9), body(100, 10));
+      final s = await fetchAt(DateTime(2026, 11, 28, 9), body(101, 9.9));
+      expect(s.previousUnitsPerCad!['JPY'], 100);
+      expect(s.changePct('CAD', 'JPY'), closeTo(1.0, 1e-9));
+      expect(s.changePct('CAD', 'MXN'), closeTo(-1.0, 1e-9));
+      // From JPY's side the move is the other way round.
+      expect(s.changePct('JPY', 'CAD'), closeTo((100 / 101 - 1) * 100, 1e-9));
+      // And it survives a reload from the cache.
+      final c = await repo(MockClient((_) async => http.Response('x', 500)))
+          .loadCached();
+      expect(c!.changePct('CAD', 'JPY'), closeTo(1.0, 1e-9));
+      expect(c.previousDate, isNotNull);
+    });
+
+    test('a second fetch on the same day keeps the baseline', () async {
+      await fetchAt(DateTime(2026, 11, 27, 9), body(100, 10));
+      await fetchAt(DateTime(2026, 11, 28, 9), body(101, 10));
+      final s = await fetchAt(DateTime(2026, 11, 28, 18), body(102, 10));
+      expect(s.previousUnitsPerCad!['JPY'], 100); // not 101
+      expect(s.rate('CAD', 'JPY'), 102);
+    });
+
+    test('same day as the very first fetch: still no previous', () async {
+      await fetchAt(DateTime(2026, 11, 28, 9), body(100, 10));
+      final s = await fetchAt(DateTime(2026, 11, 28, 18), body(102, 10));
+      expect(s.previousUnitsPerCad, isNull);
+    });
+
+    test('formatting: arrows, threshold, decimals', () {
+      expect(formatChange(0.3)!.arrow, '▲');
+      expect(formatChange(-0.34)!.arrow, '▼');
+      expect(formatChange(-0.34)!.text, '0.3%');
+      expect(formatChange(0.049), isNull);
+      expect(formatChange(-0.04), isNull);
+      expect(formatChange(null), isNull);
+      expect(formatRate(111.84), '111.8');
+      expect(formatRate(2444.7), '2,444.7');
+      expect(formatRate(13.789), '13.79');
+      expect(formatRate(1.61), '1.61');
+      expect(formatRate(0.71), '0.710');
+      expect(formatRate(0.0089), '0.00890');
+    });
   });
 }
