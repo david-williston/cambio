@@ -16,6 +16,15 @@ class Strings {
       'An open-source, non-profit project to make caring for cats easier.';
   static const adUrl = 'https://straycats.love/?ref=cambio';
 
+  static const reportProblem = 'Report a problem';
+  static const suggestIdea = 'Suggest an idea';
+
+  static const emailDeveloper = 'Email the developer';
+  static const feedbackEmail = 'davidjdwilliston@gmail.com';
+  static const feedbackSubject = 'Cambio feedback';
+  static const copy = 'Copy';
+  static const noMailApp = 'No email app found: $feedbackEmail';
+
   static const approxOffline = 'Approximate rates (offline)';
 
   /// "ExchangeRate-API · 30 Nov" (the attribution its terms require: "Rates

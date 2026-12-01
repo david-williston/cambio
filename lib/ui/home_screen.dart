@@ -1,10 +1,14 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/currencies.dart';
 import '../logic/currency_choice.dart';
+import '../logic/feedback.dart';
 import '../logic/rate_controller.dart';
 import '../logic/rows.dart';
 import '../strings.dart';
@@ -227,7 +231,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     return const _StrayCatsCard(compact: true);
                   }
                   if (i == rows.length + 2) return const _StrayCatsCard();
-                  if (i == rows.length + 3) return const _VersionLabel();
+                  if (i == rows.length + 3) {
+                    return _VersionLabel(
+                      home: home.code,
+                      foreign: foreign.code,
+                      rateDate: _rates.snapshot.apiDate,
+                    );
+                  }
                   final n = i <= mid ? i - 1 : i - 2;
                   return ColoredBox(
                     // Ledger bands: every other row (bill and numbers
@@ -782,9 +792,19 @@ class _StrayCatsCard extends StatelessWidget {
   }
 }
 
-/// "Cambio 0.1.0 (1)": the app version, small and muted at the very bottom.
+/// Two small feedback buttons over "Cambio 0.1.0 (1)": the app version, small
+/// and muted at the very bottom. The buttons open a prefilled GitHub issue form
+/// in the browser.
 class _VersionLabel extends StatelessWidget {
-  const _VersionLabel();
+  const _VersionLabel({
+    required this.home,
+    required this.foreign,
+    required this.rateDate,
+  });
+
+  final String home;
+  final String foreign;
+  final String? rateDate;
 
   @override
   Widget build(BuildContext context) {
@@ -793,15 +813,77 @@ class _VersionLabel extends StatelessWidget {
       builder: (context, snap) {
         final info = snap.data;
         if (info == null) return const SizedBox(height: 40);
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          child: Text(
-            'Cambio ${info.version} (${info.buildNumber})',
-            key: const Key('app-version'),
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+        String environmentFor(PackageInfo info) => feedbackEnvironment(
+          version: info.version,
+          build: info.buildNumber,
+          platform: Platform.operatingSystem,
+          osVersion: Platform.operatingSystemVersion,
+          home: home,
+          foreign: foreign,
+          rateDate: rateDate,
+        );
+        void open(FeedbackKind kind) => launchUrl(
+          feedbackUri(kind, environmentFor(info)),
+          mode: LaunchMode.externalApplication,
+        );
+        Future<void> email() async {
+          final messenger = ScaffoldMessenger.of(context);
+          final uri = feedbackMailto(
+            Strings.feedbackEmail,
+            Strings.feedbackSubject,
+            environmentFor(info),
+          );
+          var ok = false;
+          try {
+            ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+          } catch (_) {}
+          if (ok) return;
+          messenger.showSnackBar(
+            SnackBar(
+              content: const Text(Strings.noMailApp),
+              action: SnackBarAction(
+                label: Strings.copy,
+                onPressed: () => Clipboard.setData(
+                  const ClipboardData(text: Strings.feedbackEmail),
+                ),
+              ),
             ),
+          );
+        }
+
+        final scheme = Theme.of(context).colorScheme;
+        final small = Theme.of(context).textTheme.bodySmall;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          child: Column(
+            children: [
+              Wrap(
+                alignment: WrapAlignment.center,
+                children: [
+                  TextButton(
+                    key: const Key('report-problem'),
+                    onPressed: () => open(FeedbackKind.bug),
+                    child: const Text(Strings.reportProblem),
+                  ),
+                  TextButton(
+                    key: const Key('suggest-idea'),
+                    onPressed: () => open(FeedbackKind.idea),
+                    child: const Text(Strings.suggestIdea),
+                  ),
+                  TextButton(
+                    key: const Key('email-developer'),
+                    onPressed: email,
+                    child: const Text(Strings.emailDeveloper),
+                  ),
+                ],
+              ),
+              Text(
+                'Cambio ${info.version} (${info.buildNumber})',
+                key: const Key('app-version'),
+                textAlign: TextAlign.center,
+                style: small?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ],
           ),
         );
       },
