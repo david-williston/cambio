@@ -423,11 +423,13 @@ class _RowTile extends StatelessWidget {
         ? TextStyle(
             fontSize: _HomeScreenState._rowSize,
             fontWeight: FontWeight.w800,
+            fontFeatures: const [FontFeature.tabularFigures()],
             color: scheme.onSurface,
           )
         : TextStyle(
             fontSize: _HomeScreenState._rowSize,
             fontWeight: FontWeight.w700,
+            fontFeatures: const [FontFeature.tabularFigures()],
             color: dim,
           );
 
@@ -435,7 +437,10 @@ class _RowTile extends StatelessWidget {
       padding: const EdgeInsets.only(top: 26, bottom: 18),
       child: LayoutBuilder(
         builder: (context, box) {
-          final sideWidth = (box.maxWidth - _HomeScreenState._centreWidth) / 2;
+          // Numbers keep a gap from the centre symbol, accounting-style.
+          const gap = 20.0;
+          final sideWidth =
+              (box.maxWidth - _HomeScreenState._centreWidth) / 2 - gap;
           final textDir = Directionality.of(context);
           final scaler = MediaQuery.textScalerOf(context);
 
@@ -537,7 +542,12 @@ class _RowTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
                 children: [
-                  Expanded(child: number(homeText, homeStyle, TextAlign.left)),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: gap),
+                      child: number(homeText, homeStyle, TextAlign.right),
+                    ),
+                  ),
                   SizedBox(
                     width: _HomeScreenState._centreWidth,
                     child: Glint(
@@ -556,7 +566,14 @@ class _RowTile extends StatelessWidget {
                     ),
                   ),
                   Expanded(
-                    child: number(foreignText, foreignStyle, TextAlign.right),
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: gap),
+                      child: number(
+                        foreignText,
+                        foreignStyle,
+                        TextAlign.right,
+                      ),
+                    ),
                   ),
                 ],
               ),
