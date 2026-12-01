@@ -42,4 +42,7 @@ whyBody: "I built Cambio for a trip to Japan. I wanted to know at a glance wheth
 makersTitle: "Made by the maker of Stray Cats"
 makersLogoAlt: "Stray Cats logo: a grey and white cat in front of a sunset city"
 makersBody: "An open-source, non-profit project to make caring for cats easier."
+moreTitle: "More from the same maker"
+moreSub: "Other free projects by the same person."
+moreFooter: "More projects"
 ---

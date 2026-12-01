@@ -1,0 +1,4 @@
+<footer class="footer cb-footer-more">
+  <span>{{ with .Site.Home.Params.moreFooter }}{{ . }}{{ else }}More projects{{ end }}:
+  {{- range $i, $e := hugo.Data.projects }}{{ if $i }} · {{ else }} {{ end }}<a href="{{ .href }}?ref=cambio-site" rel="noopener">{{ (index . site.Language.Lang).title }}</a>{{ end }}</span>
+</footer>

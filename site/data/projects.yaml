@@ -1,0 +1,58 @@
+# Other projects from the same maker. The home page grid skips flagship entries (Stray Cats has its own banner);
+# the footer lists them all. Links get ?ref=cambio-site appended by the layouts. Logos are shown whole on a white tile.
+- id: straycats
+  flagship: true
+  href: https://straycats.love/
+  img: /images/projects/straycats.webp
+  en:
+    title: Stray Cats
+    tag: Non-profit, open source
+    text: A project to help people who care for street cats, stray cats, or any cat, even if that cat happens to be a dog.
+    alt: "Stray Cats logo: a grey and white cat in front of a sunset city"
+  es:
+    title: Stray Cats
+    tag: Sin fines de lucro, código abierto
+    text: Un proyecto para ayudar a las personas que cuidan gatos callejeros, gatos perdidos o cualquier gato, incluso si ese gato resulta ser un perro.
+    alt: "Logo de Stray Cats: un gato gris y blanco frente a un atardecer en la ciudad"
+
+- id: effectivo
+  href: https://effectivo-app.web.app/
+  img: /images/projects/effectivo.webp
+  en:
+    title: Effectivo
+    tag: Cash tracking, free, launching soon
+    text: Imperfect accounting with a twist, for those who use cash. Log a purchase in a few taps, count what's in your wallet, and look back at what was worth it.
+    alt: Effectivo logo
+  es:
+    title: Effectivo
+    tag: Seguimiento de efectivo, gratis, lanzamiento pronto
+    text: Contabilidad imperfecta con un giro, para quienes usan efectivo. Registra una compra con unos pocos toques, cuenta lo que tienes en tu billetera y revisa lo que valió la pena.
+    alt: Logo de Effectivo
+
+- id: evnsteven
+  href: https://evnsteven.app/
+  img: /images/projects/evnsteven.png
+  en:
+    title: EVnSteven
+    tag: EV charging, free
+    text: Track and bill EV charging at regular outlets in a strata, condo or apartment, so you avoid costly charging equipment. It's Even Steven!
+    alt: "EVnSteven logo: the letters EVn steven in green inside a dark round badge, with a plug"
+  es:
+    title: EVnSteven
+    tag: Carga de vehículos eléctricos, gratis
+    text: Registra y cobra la carga de vehículos eléctricos en enchufes normales de un edificio, condominio o apartamento, y evita equipos de carga costosos. ¡It's Even Steven!
+    alt: "Logo de EVnSteven: las letras EVn steven en verde dentro de una insignia redonda oscura, con un enchufe"
+
+- id: kimem
+  href: https://kimem.et/
+  img: /images/projects/kimem.svg
+  en:
+    title: Kimem
+    tag: Ride-hailing, launching very soon
+    text: A ride-hailing service for Bahir Dar, Ethiopia. Riders see a fare estimate before they book and pay the metered fare in cash at the end of the trip.
+    alt: Kimem logo
+  es:
+    title: Kimem
+    tag: Servicio de transporte, lanzamiento muy pronto
+    text: Un servicio de transporte para Bahir Dar, Etiopía. Los pasajeros ven una estimación de la tarifa antes de reservar y pagan la tarifa medida en efectivo al final del viaje.
+    alt: Logo de Kimem

@@ -42,4 +42,7 @@ whyBody: "Hice Cambio para un viaje a Japón. Quería saber de un vistazo si ¥3
 makersTitle: "Hecho por quien hace Stray Cats"
 makersLogoAlt: "Logo de Stray Cats: un gato gris y blanco frente a un atardecer en la ciudad"
 makersBody: "Un proyecto de código abierto y sin fines de lucro para que cuidar gatos sea más fácil."
+moreTitle: "Más del mismo autor"
+moreSub: "Otros proyectos de la misma persona."
+moreFooter: "Más proyectos"
 ---

@@ -39,6 +39,22 @@
     </div>
   </section>
 
+  <section class="cb-more">
+    <h2>{{ $p.moreTitle }}</h2>
+    <p class="cb-sub">{{ $p.moreSub }}</p>
+    <div class="cb-grid3">
+      {{- range where hugo.Data.projects "flagship" "ne" true }}
+      {{- $t := index . $.Lang }}
+      <a class="cb-proj" href="{{ .href }}?ref=cambio-site" rel="noopener">
+        <span class="cb-proj-logo"><img src="{{ strings.TrimPrefix "/" .img | relURL }}" alt="{{ $t.alt }}" loading="lazy"></span>
+        <h3>{{ $t.title }}</h3>
+        <span class="cb-pill">{{ $t.tag }}</span>
+        <p>{{ $t.text }}</p>
+      </a>
+      {{- end }}
+    </div>
+  </section>
+
   <section class="cb-cta">
     <a href="https://straycats.love/?ref=cambio-site" rel="noopener"><img class="cb-makers-logo" src="{{ "images/straycats-logo.png" | relURL }}" alt="{{ $p.makersLogoAlt }}" loading="lazy"></a>
     <h2>{{ $p.makersTitle }}</h2>
