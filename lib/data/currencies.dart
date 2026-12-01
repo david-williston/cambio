@@ -24,6 +24,7 @@ class CurrencyInfo {
     required this.code,
     required this.name,
     required this.flag,
+    this.sign,
     required this.seedUnitsPerCad,
     this.roundTiers = const [],
     required this.steps,
@@ -38,6 +39,10 @@ class CurrencyInfo {
   final String code;
   final String name;
   final String flag;
+
+  /// The currency sign shown before row numbers (\$, ¥, €, R\$), or null
+  /// when the currency has only a letter abbreviation (S/, Br). See [signFor].
+  final String? sign;
 
   /// Bundled fallback rate: units of this currency per 1 CAD. Used only
   /// before any live rate has been fetched.
@@ -78,6 +83,7 @@ const cad = CurrencyInfo(
   code: 'CAD',
   name: 'Canadian dollar',
   flag: '🇨🇦',
+  sign: r'$',
   seedUnitsPerCad: 1,
   steps: [1, 2, 3, 5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 100, 150, 200],
   extras: [1, 2, 150, 200],
@@ -128,6 +134,7 @@ const jpy = CurrencyInfo(
   code: 'JPY',
   name: 'Japanese yen',
   flag: '🇯🇵',
+  sign: '¥',
   seedUnitsPerCad: 110,
   steps: [
     100, 200, 300, 500, 700, 1000, 1500, 2000, 2500, 3000, 4000, 5000,
@@ -152,6 +159,7 @@ const mxn = CurrencyInfo(
   code: 'MXN',
   name: 'Mexican peso',
   flag: '🇲🇽',
+  sign: r'$',
   seedUnitsPerCad: 13,
   steps: [
     10, 20, 30, 50, 70, 100, 150, 200, 300, 400, 500, 700, 1000, 1500, 2000,
@@ -210,6 +218,7 @@ const eur = CurrencyInfo(
   code: 'EUR',
   name: 'Euro',
   flag: '🇪🇺',
+  sign: '€',
   seedUnitsPerCad: 0.65,
   steps: [1, 2, 3, 5, 7, 10, 15, 20, 25, 30, 40, 50, 70, 100, 150],
   extras: [1, 2, 3, 30, 150],
@@ -262,6 +271,7 @@ const usd = CurrencyInfo(
   code: 'USD',
   name: 'US dollar',
   flag: '🇺🇸',
+  sign: r'$',
   seedUnitsPerCad: 0.71,
   steps: [1, 2, 3, 5, 7, 10, 15, 20, 25, 30, 40, 50, 60, 75, 100, 150],
   extras: [1, 3, 150],
@@ -315,6 +325,7 @@ const cop = CurrencyInfo(
   code: 'COP',
   name: 'Colombian peso',
   flag: '🇨🇴',
+  sign: r'$',
   seedUnitsPerCad: 2450,
   steps: [
     2000,
@@ -387,6 +398,7 @@ const brl = CurrencyInfo(
   code: 'BRL',
   name: 'Brazilian real',
   flag: '🇧🇷',
+  sign: r'R$',
   seedUnitsPerCad: 3.9,
   steps: [
     1,
@@ -602,3 +614,9 @@ double rateFor(String home, String foreign, [Map<String, double>? table]) {
   final t = table ?? bundledUnitsPerCad;
   return t[foreign]! / t[home]!;
 }
+
+/// The sign to put before [c]'s row numbers next to [other], or null for a
+/// bare number: none when [c] has no sign, or when both sides would show the
+/// same sign (CAD and MXN both "\$"); the header codes tell them apart.
+String? signFor(CurrencyInfo c, CurrencyInfo other) =>
+    c.sign == other.sign ? null : c.sign;

@@ -4,6 +4,10 @@ import 'package:cambio/logic/currency_choice.dart';
 import 'package:cambio/main.dart';
 import 'package:cambio/ui/glint.dart';
 import 'package:cambio/ui/number_pad.dart';
+
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -23,6 +27,15 @@ Finder pad(String d) =>
     find.descendant(of: find.byType(NumberPad), matching: find.text(d));
 
 void main() {
+  // Load the real Nunito: the default test font (Ahem) draws every glyph 1em
+  // wide, which makes numbers far wider than on a phone.
+  setUpAll(() async {
+    final bytes = File('assets/fonts/Nunito.ttf').readAsBytesSync();
+    await (FontLoader(
+      'Nunito',
+    )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+  });
+
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     Glint.idleEnabled = false; // no idle timers left running in tests
@@ -187,6 +200,79 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  // Row number size floors on a 412dp phone at text scale 1.0, signs
+  // included (null: none). "¥10,000" is CAD to JPY's widest; without the
+  // sign it would be 41.7.
+  for (final (pair, min, max) in [
+    (('CAD', 'JPY'), 35.0, 44.0),
+    (('CAD', 'COP'), 32.0, 44.0),
+    (('COP', 'CAD'), null, 44.0),
+  ]) {
+    testWidgets(
+      'one size per list, symbols centred at 1.0: ${pair.$1} to ${pair.$2}',
+      (tester) async {
+        reduceMotion(tester);
+        SharedPreferences.setMockInitialValues({
+          CurrencyChoice.homeKey: pair.$1,
+          CurrencyChoice.foreignKey: pair.$2,
+        });
+        tester.view.physicalSize = const Size(412 * 2.625, 915 * 2.625);
+        tester.view.devicePixelRatio = 2.625;
+        tester.platformDispatcher.textScaleFactorTestValue = 1.0;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpWidget(offlineApp());
+        await tester.pumpAndSettle();
+        final sizes = <double>{};
+        var checked = 0;
+        for (var i = 0; i < 12; i++) {
+          for (final e in find.byKey(const Key('row-symbol')).evaluate()) {
+            final x = tester.getCenter(find.byWidget(e.widget)).dx;
+            expect(x, closeTo(412 / 2, 0.01));
+            checked++;
+          }
+          for (final k in const ['num-left', 'num-right']) {
+            for (final e in find.byKey(Key(k)).evaluate()) {
+              final t = tester.widget<Text>(
+                find.descendant(
+                  of: find.byWidget(e.widget),
+                  matching: find.byType(Text),
+                ),
+              );
+              sizes.add(t.style!.fontSize!);
+            }
+          }
+          await tester.drag(
+            find.byType(Scrollable).first,
+            const Offset(0, -400),
+          );
+          await tester.pump();
+        }
+        expect(checked, greaterThan(5));
+        expect(sizes.length, 1);
+        if (min != null) expect(sizes.first, greaterThanOrEqualTo(min));
+        expect(sizes.first, lessThanOrEqualTo(max));
+        expect(tester.takeException(), isNull);
+        debugPrint('SIZE ${pair.$1}-${pair.$2}: ${sizes.first}');
+      },
+    );
+  }
+
+  testWidgets('row numbers carry their signs', (tester) async {
+    reduceMotion(tester);
+    await tester.pumpWidget(offlineApp());
+    await tester.pumpAndSettle();
+    // CAD to JPY: plain symbols.
+    expect(find.text(r'$1'), findsOneWidget);
+    expect(find.text('¥100'), findsOneWidget);
+    // CAD to COP: both are "$", so both sides are bare.
+    await tester.tap(find.byKey(const Key('code-foreign')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pick-COP')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining(r'$'), findsNothing);
+  });
 
   testWidgets('ticker lists every other currency; tap sets foreign', (
     tester,

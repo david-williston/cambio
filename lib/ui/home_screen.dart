@@ -160,6 +160,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final locale = Localizations.localeOf(context).toString();
     final fmt = NumberFormat.decimalPattern(locale);
     final rows = buildRows(home: home, foreign: foreign, rate: rate);
+    final listLayout = _layoutFor(context, rows, fmt, locale);
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 76,
@@ -234,8 +235,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               .withValues(alpha: 0.05)
                         : Colors.transparent,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      padding: const EdgeInsets.symmetric(horizontal: _rowEdge),
                       child: _RowTile(
+                        layout: listLayout,
                         glintKey: (home.code, foreign.code, rate),
                         row: rows[n],
                         home: home,
@@ -256,9 +258,110 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   static const _centreWidth = 72.0;
 
-  /// Row numbers: as big as the widest everyday row (CAD to JPY) allows on a
-  /// 412dp phone; wider ones (COP) shrink a little, per row.
+  /// Horizontal edge padding of a row; also the space above and below a bill
+  /// and below the number line, so the rhythm is even.
+  static const _rowEdge = 16.0;
+
+  /// Gap between each number column and the centre symbol column.
+  static const _colGap = 16.0;
+
+  /// Largest row number size; the list shrinks it only when the widest left or
+  /// right number would not fit its half.
   static const _rowSize = 44.0;
+
+  Object? _layoutKey;
+  _ListLayout? _layoutCache;
+
+  /// One font size and two column widths for the whole list, measured once per
+  /// pair / rate / text scale / width change (not per row, not per frame).
+  _ListLayout _layoutFor(
+    BuildContext context,
+    List<PriceRow> rows,
+    NumberFormat fmt,
+    String locale,
+  ) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final width = MediaQuery.sizeOf(context).width;
+    // The rows inherit the Scaffold's Material text style (Nunito). This
+    // context sits above the Scaffold, where DefaultTextStyle is still
+    // MaterialApp's monospace fallback, so take the theme's style instead.
+    final base = Theme.of(context).textTheme.bodyMedium ?? const TextStyle();
+    final key = (home.code, foreign.code, rate, scaler, width, locale, base);
+    if (_layoutKey == key && _layoutCache != null) return _layoutCache!;
+
+    final textDir = Directionality.of(context);
+    double widthOf(String text, double size, bool exact) {
+      final tp = TextPainter(
+        text: TextSpan(
+          text: text,
+          // Measure in the real font (Nunito), not the fallback.
+          style: base.merge(numberStyle(size, exact)),
+        ),
+        textDirection: textDir,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final w = tp.width;
+      tp.dispose();
+      return w;
+    }
+
+    final lefts = [
+      for (final r in rows)
+        (
+          rowLabel(home, foreign, r.homeAmount, fmt),
+          r.exactSide == ExactSide.home,
+        ),
+    ];
+    final rights = [
+      for (final r in rows)
+        (
+          rowLabel(foreign, home, r.foreignAmount, fmt),
+          r.exactSide != ExactSide.home,
+        ),
+    ];
+    double widest(List<(String, bool)> col, double size) => col.fold(
+      0.0,
+      (m, e) => widthOf(e.$1, size, e.$2) > m ? widthOf(e.$1, size, e.$2) : m,
+    );
+
+    // Each column must fit its half: half the row, less half the symbol column
+    // and a gap. The symbol stays at the exact centre.
+    final avail = (width - 2 * _rowEdge - _centreWidth) / 2 - _colGap;
+    var size = _rowSize;
+    for (var i = 0; i < 8; i++) {
+      final w = [
+        widest(lefts, size),
+        widest(rights, size),
+      ].reduce((a, b) => a > b ? a : b);
+      if (w <= avail) break;
+      size = size * avail / w * 0.995;
+    }
+    final layout = _ListLayout(
+      size: size,
+      leftWidth: widest(lefts, size).ceilToDouble(),
+      rightWidth: widest(rights, size).ceilToDouble(),
+    );
+    _layoutKey = key;
+    return _layoutCache = layout;
+  }
+
+  /// A row number with its sign ("¥1,000", "\$5", or bare "27"). The sign is
+  /// part of the text, so it shares the number's size and weight and is
+  /// measured with it.
+  static String rowLabel(
+    CurrencyInfo c,
+    CurrencyInfo other,
+    int amount,
+    NumberFormat fmt,
+  ) => '${signFor(c, other) ?? ''}${fmt.format(amount)}';
+
+  /// Row number style: exact side heavier and bright, converted side dimmer.
+  static TextStyle numberStyle(double size, bool exact) => TextStyle(
+    fontSize: size,
+    fontWeight: exact ? FontWeight.w800 : FontWeight.w700,
+    fontFeatures: const [FontFeature.tabularFigures()],
+  );
 
   static const _head = TextStyle(fontSize: 30, fontWeight: FontWeight.w900);
 
@@ -394,14 +497,30 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 }
 
+/// The list-wide number size and column widths.
+class _ListLayout {
+  const _ListLayout({
+    required this.size,
+    required this.leftWidth,
+    required this.rightWidth,
+  });
+
+  final double size;
+  final double leftWidth;
+  final double rightWidth;
+}
+
 class _RowTile extends StatelessWidget {
   const _RowTile({
+    required this.layout,
     required this.glintKey,
     required this.row,
     required this.home,
     required this.foreign,
     required this.fmt,
   });
+
+  final _ListLayout layout;
 
   /// Changes when the pair or the rate does: the "=" / "≈" shines.
   final Object glintKey;
@@ -419,58 +538,30 @@ class _RowTile extends StatelessWidget {
       scheme.onSurfaceVariant,
     );
 
-    TextStyle styleFor(bool exact) => exact
-        ? TextStyle(
-            fontSize: _HomeScreenState._rowSize,
-            fontWeight: FontWeight.w800,
-            fontFeatures: const [FontFeature.tabularFigures()],
-            color: scheme.onSurface,
-          )
-        : TextStyle(
-            fontSize: _HomeScreenState._rowSize,
-            fontWeight: FontWeight.w700,
-            fontFeatures: const [FontFeature.tabularFigures()],
-            color: dim,
-          );
+    TextStyle styleFor(bool exact) => _HomeScreenState.numberStyle(
+      layout.size,
+      exact,
+    ).copyWith(color: exact ? scheme.onSurface : dim);
 
+    const edge = _HomeScreenState._rowEdge;
     return Padding(
-      padding: const EdgeInsets.only(top: 26, bottom: 18),
+      padding: const EdgeInsets.only(top: edge, bottom: edge),
       child: LayoutBuilder(
         builder: (context, box) {
-          // Numbers keep a gap from the centre symbol, accounting-style.
-          const gap = 20.0;
-          final sideWidth =
-              (box.maxWidth - _HomeScreenState._centreWidth) / 2 - gap;
-          final textDir = Directionality.of(context);
-          final scaler = MediaQuery.textScalerOf(context);
-
-          // Shrink the font (not a FittedBox) so baselines stay aligned; one
-          // factor for both sides keeps the two numbers the same size.
-          double widthOf(String text, TextStyle style) {
-            final tp = TextPainter(
-              text: TextSpan(
-                text: text,
-                // Measure in the real font (Nunito), not the fallback.
-                style: DefaultTextStyle.of(context).style.merge(style),
-              ),
-              textDirection: textDir,
-              textScaler: scaler,
-              maxLines: 1,
-            )..layout();
-            final w = tp.width;
-            tp.dispose();
-            return w;
-          }
-
-          final homeText = fmt.format(row.homeAmount);
-          final foreignText = fmt.format(row.foreignAmount);
+          final homeText = _HomeScreenState.rowLabel(
+            home,
+            foreign,
+            row.homeAmount,
+            fmt,
+          );
+          final foreignText = _HomeScreenState.rowLabel(
+            foreign,
+            home,
+            row.foreignAmount,
+            fmt,
+          );
           final homeStyle = styleFor(homeExact);
           final foreignStyle = styleFor(!homeExact);
-          final widest = [
-            widthOf(homeText, homeStyle),
-            widthOf(foreignText, foreignStyle),
-          ].reduce((a, b) => a > b ? a : b);
-          final scale = widest > sideWidth ? sideWidth / widest * 0.98 : 1.0;
 
           final reduced = MediaQuery.disableAnimationsOf(context);
           Widget number(String text, TextStyle base, TextAlign align) {
@@ -489,7 +580,7 @@ class _RowTile extends StatelessWidget {
                 maxLines: 1,
                 softWrap: false,
                 textAlign: align,
-                style: base.copyWith(fontSize: base.fontSize! * scale),
+                style: base,
               ),
             );
           }
@@ -538,17 +629,28 @@ class _RowTile extends StatelessWidget {
                   alignment: Alignment.centerRight,
                   child: chip(foreign, row.foreignAmount),
                 ),
+              if (hasBill) const SizedBox(height: edge),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
                 children: [
                   Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.only(right: gap),
-                      child: number(homeText, homeStyle, TextAlign.right),
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: Padding(
+                        padding: const EdgeInsets.only(
+                          right: _HomeScreenState._colGap,
+                        ),
+                        child: SizedBox(
+                          key: const Key('num-left'),
+                          width: layout.leftWidth,
+                          child: number(homeText, homeStyle, TextAlign.right),
+                        ),
+                      ),
                     ),
                   ),
                   SizedBox(
+                    key: const Key('row-symbol'),
                     width: _HomeScreenState._centreWidth,
                     child: Glint(
                       trigger: glintKey,
@@ -558,7 +660,7 @@ class _RowTile extends StatelessWidget {
                         row.isExact ? '=' : '≈',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          fontSize: _HomeScreenState._rowSize,
+                          fontSize: layout.size,
                           fontWeight: FontWeight.w800,
                           color: scheme.primary,
                         ),
@@ -566,12 +668,21 @@ class _RowTile extends StatelessWidget {
                     ),
                   ),
                   Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: gap),
-                      child: number(
-                        foreignText,
-                        foreignStyle,
-                        TextAlign.right,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Padding(
+                        padding: const EdgeInsets.only(
+                          left: _HomeScreenState._colGap,
+                        ),
+                        child: SizedBox(
+                          key: const Key('num-right'),
+                          width: layout.rightWidth,
+                          child: number(
+                            foreignText,
+                            foreignStyle,
+                            TextAlign.right,
+                          ),
+                        ),
                       ),
                     ),
                   ),
