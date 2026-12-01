@@ -17,6 +17,7 @@ dependencies:
   url_launcher: ^6.3.3
 
 dev_dependencies:
+  flutter_launcher_icons: ^0.14.4
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
@@ -31,3 +32,11 @@ flutter:
     - family: Nunito
       fonts:
         - asset: assets/fonts/Nunito.ttf
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/icon/cambio-icon.png
+  remove_alpha_ios: true
+  adaptive_icon_background: "#2E7D5B"
+  adaptive_icon_foreground: assets/icon/cambio-icon-foreground.png

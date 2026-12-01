@@ -29,8 +29,15 @@ params:
   githubURL: https://github.com/david-williston/cambio
   label:
     text: Cambio
+    icon: cambio-icon-64.png
+    iconHeight: 28
+    iconWidth: 28
   assets:
     theme_color: "#2E7D5B"
+    favicon: favicon.ico
+    favicon16x16: favicon-16x16.png
+    favicon32x32: favicon-32x32.png
+    apple_touch_icon: apple-touch-icon.png
 
 languages:
   en:
