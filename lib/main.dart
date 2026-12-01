@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'data/rate_repository.dart';
 import 'fonts.dart';
+import 'logic/rate_controller.dart';
 import 'strings.dart';
 import 'ui/home_screen.dart';
 
@@ -10,8 +12,26 @@ void main() {
   runApp(const CambioApp());
 }
 
-class CambioApp extends StatelessWidget {
-  const CambioApp({super.key});
+class CambioApp extends StatefulWidget {
+  const CambioApp({super.key, this.repository});
+
+  /// Injectable for tests; defaults to the live ExchangeRate-API source.
+  final RateRepository? repository;
+
+  @override
+  State<CambioApp> createState() => _CambioAppState();
+}
+
+class _CambioAppState extends State<CambioApp> {
+  late final RateController _rates = RateController(
+    widget.repository ?? RateRepository(),
+  );
+
+  @override
+  void dispose() {
+    _rates.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -27,6 +47,6 @@ class CambioApp extends StatelessWidget {
       useMaterial3: true,
       fontFamily: 'Nunito',
     ),
-    home: const HomeScreen(),
+    home: HomeScreen(rates: _rates),
   );
 }

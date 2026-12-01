@@ -147,10 +147,157 @@ void main() {
     ]) {
       for (var i = 1; i < rows.length; i++) {
         final a = rows[i - 1], b = rows[i];
-        final close =
-            (b.homeValue - a.homeValue) / a.homeValue < 0.15;
+        final close = (b.homeValue - a.homeValue) / a.homeValue < 0.15;
         if (close) expect(a.isBill && b.isBill, isTrue);
       }
     }
+  });
+
+  group('MXN', () {
+    test('CAD home: notes, rounding tiers, order', () {
+      final rows = buildRows(home: cad, foreign: mxn, rate: 13);
+      PriceRow row(ExactSide s, int e) =>
+          rows.firstWhere((r) => r.exactSide == s && r.exact == e);
+      // 100 pesos is a note, worth $7.69 -> $8.
+      expect(row(ExactSide.foreign, 100).isBill, isTrue);
+      expect(row(ExactSide.foreign, 100).approx, 8);
+      // $100 is 1,300 pesos (10s from 1,000); $50 is 650 (5s from 100).
+      expect(row(ExactSide.home, 100).approx, 1300);
+      expect(row(ExactSide.home, 50).approx % 5, 0);
+      final v = rows.map((r) => r.homeValue).toList();
+      expect(v, orderedEquals([...v]..sort()));
+    });
+
+    test('rounding tiers: 1 peso, then 5 from 100, 10 from 1,000', () {
+      expect(mxn.stepFor(99), 1);
+      expect(mxn.stepFor(100), 5);
+      expect(mxn.stepFor(999), 5);
+      expect(mxn.stepFor(1000), 10);
+      expect(jpy.stepFor(50000), 10);
+      // $5 at 12.9 = 64.5 pesos -> whole pesos.
+      final rows = buildRows(home: cad, foreign: mxn, rate: 12.93);
+      final c5 = rows.firstWhere(
+        (r) => r.exactSide == ExactSide.home && r.exact == 5,
+      );
+      expect(c5.approx, 65);
+    });
+
+    test('MXN home: range MX\$15 to 3,000, notes on the left', () {
+      final rows = buildRows(home: mxn, foreign: cad, rate: 1 / 13);
+      expect(rows.first.homeValue, greaterThanOrEqualTo(15));
+      expect(rows.last.homeValue, lessThanOrEqualTo(3000));
+      expect(
+        rows.any((r) => r.exactSide == ExactSide.home && r.exact == 500),
+        isTrue,
+      );
+    });
+
+    test('cross pair JPY home, MXN foreign uses the derived rate', () {
+      final rate = rateFor('JPY', 'MXN');
+      expect(rate, closeTo(13 / 110, 1e-12));
+      final rows = buildRows(home: jpy, foreign: mxn, rate: rate);
+      expect(rows, isNotEmpty);
+      expect(
+        rows.every((r) => r.homeAmount > 0 && r.foreignAmount > 0),
+        isTrue,
+      );
+    });
+  });
+
+  group('EUR', () {
+    test('CAD home: notes, whole euros', () {
+      final rows = buildRows(home: cad, foreign: eur, rate: 0.62);
+      PriceRow row(ExactSide s, int e) =>
+          rows.firstWhere((r) => r.exactSide == s && r.exact == e);
+      expect(row(ExactSide.foreign, 50).isBill, isTrue);
+      expect(row(ExactSide.foreign, 50).approx, 81); // 80.6 dollars
+      expect(row(ExactSide.home, 20).approx, 12); // 12.4 euros
+      final v = rows.map((r) => r.homeValue).toList();
+      expect(v, orderedEquals([...v]..sort()));
+    });
+
+    test('cross pair EUR home, JPY foreign', () {
+      final rate = rateFor('EUR', 'JPY', {'CAD': 1, 'JPY': 108.4, 'EUR': 0.62});
+      expect(rate, closeTo(174.84, 0.01));
+      final rows = buildRows(home: eur, foreign: jpy, rate: rate);
+      final e10 = rows.firstWhere(
+        (r) => r.exactSide == ExactSide.home && r.exact == 10,
+      );
+      expect(e10.isBill, isTrue);
+      expect(e10.approx, 1750);
+    });
+  });
+
+  test('symbols: CA\$ / MX\$ only when both sides are dollars', () {
+    expect(symbolFor(cad, mxn), r'CA$');
+    expect(symbolFor(mxn, cad), r'MX$');
+    expect(symbolFor(cad, jpy), r'$');
+    expect(symbolFor(jpy, cad), '¥');
+    expect(symbolFor(mxn, jpy), r'$');
+    expect(symbolFor(cad, eur), r'$');
+    expect(symbolFor(eur, mxn), '€');
+    expect(symbolFor(usd, cad), r'US$');
+    expect(symbolFor(cop, mxn), r'COL$');
+    expect(symbolFor(cop, brl), r'$');
+    expect(symbolFor(brl, usd), r'R$');
+    expect(symbolFor(pen, etb), 'S/');
+  });
+
+  test('every currency is complete: notes have looks, seed rate set', () {
+    for (final c in currencies.values) {
+      expect(c.seedUnitsPerCad, greaterThan(0), reason: c.code);
+      for (final b in c.bills) {
+        expect(c.looks.containsKey(b), isTrue, reason: '${c.code} $b');
+      }
+    }
+    expect(currencies.keys.toSet(), {
+      'CAD', 'USD', 'MXN', 'COP', 'BRL', 'PEN', 'EUR', 'ETB', 'JPY', //
+    });
+  });
+
+  group('every currency against CAD, both ways', () {
+    for (final c in currencies.values.where((c) => c.code != 'CAD')) {
+      test(c.code, () {
+        final r = rateFor('CAD', c.code);
+        for (final (h, f, rate) in [(cad, c, r), (c, cad, 1 / r)]) {
+          final rows = buildRows(home: h, foreign: f, rate: rate);
+          expect(rows.length, greaterThanOrEqualTo(8), reason: h.code);
+          final v = rows.map((x) => x.homeValue).toList();
+          expect(v, orderedEquals([...v]..sort()));
+          expect(
+            rows.every((x) => x.homeAmount > 0 && x.foreignAmount > 0),
+            isTrue,
+          );
+          // Some of c's own notes show up.
+          expect(
+            rows.any(
+              (x) =>
+                  x.isBill &&
+                  (x.exactSide == ExactSide.home ? h : f).code == c.code,
+            ),
+            isTrue,
+            reason: '${h.code} home',
+          );
+          // "≈" amounts sit on the currency's rounding step.
+          for (final x in rows) {
+            final conv = x.exactSide == ExactSide.home ? f : h;
+            expect(
+              x.approx % conv.stepFor(x.approx.toDouble()),
+              0,
+              reason: '${conv.code} ${x.approx}',
+            );
+          }
+        }
+      });
+    }
+  });
+
+  test('COP rounds to 100s, then 500s and 1,000s', () {
+    final rows = buildRows(home: cad, foreign: cop, rate: 2444.7);
+    PriceRow row(int e) =>
+        rows.firstWhere((r) => r.exactSide == ExactSide.home && r.exact == e);
+    expect(row(1).approx, 2400); // 2,444.7
+    expect(row(5).approx, 12000); // 12,223.5 -> 500s
+    expect(row(50).approx, 122000); // 122,235 -> 1,000s
   });
 }

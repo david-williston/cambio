@@ -81,10 +81,7 @@ class NumberPad extends StatelessWidget {
         width: double.infinity,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 3),
-          child: FilledButton(
-            onPressed: onNext,
-            child: Text(nextLabel),
-          ),
+          child: FilledButton(onPressed: onNext, child: Text(nextLabel)),
         ),
       ),
     ],

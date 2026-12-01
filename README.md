@@ -13,7 +13,40 @@ flutter run            # Android or iOS
 flutter test
 ```
 
-## Note
+## Currencies
 
-The exchange rate is a **placeholder** (1 CAD = 110 JPY), hard-coded in
-`lib/data/currencies.dart`. Live rates come later.
+Canadian dollar, US dollar, Mexican peso, Colombian peso, Brazilian real, Peruvian sol, euro,
+Ethiopian birr and Japanese yen. Tap either currency code in the header (it has a small
+chevron) to pick from a sheet sorted by name; picking the other side's currency swaps the two,
+as does the swap button. The pair is remembered (`shared_preferences`).
+
+When both sides would show the same sign (CAD, USD, MXN and COP all use `$`) they are written
+CA$, US$, MX$, COL$; otherwise the plain sign ($, ¥, €, R$, S/, Br).
+
+Each currency is one `CurrencyInfo` entry in `lib/data/currencies.dart` (name, flag, symbol,
+banknotes, price-tag steps, home range, rounding tiers, an approximate offline rate) plus its
+note images as `assets/bills/<code>_<value>.png` (sources in `docs/BILL_SOURCES.md`). Adding a
+currency is that entry, its images, and adding it to the `currencies` list.
+
+## Exchange rates
+
+Rates by [Exchange Rate API](https://www.exchangerate-api.com): the free, no-key open access
+endpoint `https://open.er-api.com/v6/latest/CAD`, updated once a day. Its terms require
+attribution, which is in the status line (`· ExchangeRate-API, 30 Nov`). One call (base CAD)
+covers every currency; other pairs are cross rates (e.g. JPY to MXN = JPY per CAD / MXN per
+CAD).
+
+Cambio is offline-first and fetches at most once per local calendar day:
+
+- On launch and on resume it shows the saved rates straight away and fetches only if they were
+  fetched on an earlier local day. Switching currencies never fetches.
+- A failed fetch keeps the saved rates and is not retried until the next launch or resume.
+  Pull-to-refresh on the list always fetches.
+- Requests time out after 8 seconds. The status line under the header says e.g.
+  `1 CAD = 111.8 JPY · ExchangeRate-API, 30 Nov`, adds `· saved 9 hours ago` only when the saved
+  rates are from an earlier day, or says `Approximate rate (offline)` when nothing has ever been
+  fetched. A saved copy missing any supported currency is ignored.
+- With no saved rates and no network it uses each currency's bundled `seedUnitsPerCad`.
+
+The code is in `lib/data/rate_repository.dart` (fetch, cache, calendar-day rule; injectable HTTP
+client and clock) and `lib/logic/rate_controller.dart` (a `ChangeNotifier` for the UI).

@@ -41,7 +41,9 @@ bool _isWhole(double v, int step) {
   return q >= 1 && (q - q.roundToDouble()).abs() < 1e-9;
 }
 
-int _roundTo(double v, int step) {
+/// Rounds [v] (an amount in [c]) to [c]'s "≈" step for that size.
+int _roundTo(double v, CurrencyInfo c) {
+  final step = c.stepFor(v);
   final r = (v / step).round() * step;
   return r < step ? step : r;
 }
@@ -67,10 +69,10 @@ List<PriceRow> buildRows({
       PriceRow(
         exactSide: ExactSide.foreign,
         exact: v,
-        approx: _roundTo(h, home.roundTo),
+        approx: _roundTo(h, home),
         isBill: foreign.bills.contains(v),
         homeValue: h,
-        isExact: _isWhole(h, home.roundTo),
+        isExact: _isWhole(h, home.stepFor(h)),
       ),
     );
   }
@@ -82,10 +84,10 @@ List<PriceRow> buildRows({
       PriceRow(
         exactSide: ExactSide.home,
         exact: v,
-        approx: _roundTo(v * rate, foreign.roundTo),
+        approx: _roundTo(v * rate, foreign),
         isBill: home.bills.contains(v),
         homeValue: v.toDouble(),
-        isExact: _isWhole(v * rate, foreign.roundTo),
+        isExact: _isWhole(v * rate, foreign.stepFor(v * rate)),
       ),
     );
   }

@@ -22,7 +22,12 @@ class BillLook {
 class CurrencyInfo {
   const CurrencyInfo({
     required this.code,
+    required this.name,
+    required this.flag,
     required this.symbol,
+    this.qualifiedSymbol,
+    required this.seedUnitsPerCad,
+    this.roundTiers = const [],
     required this.steps,
     required this.extras,
     required this.bills,
@@ -33,7 +38,21 @@ class CurrencyInfo {
   });
 
   final String code;
+  final String name;
+  final String flag;
   final String symbol;
+
+  /// Dollar-sign currencies also have an unambiguous form (CA$, MX$), shown
+  /// when the pair has two of them. See [symbolFor].
+  final String? qualifiedSymbol;
+
+  /// Bundled fallback rate: units of this currency per 1 CAD. Used only
+  /// before any live rate has been fetched.
+  final double seedUnitsPerCad;
+
+  /// Finer/coarser "≈" rounding for bigger amounts: (from, step) pairs in
+  /// ascending order, overriding [roundTo] once the amount reaches `from`.
+  final List<(int, int)> roundTiers;
 
   /// Round "price-tag" values, used when this is the foreign currency.
   final List<int> steps;
@@ -48,6 +67,15 @@ class CurrencyInfo {
   /// "≈" amounts in this currency round to the nearest multiple of this.
   final int roundTo;
 
+  /// The rounding step for an amount of about [v] in this currency.
+  int stepFor(double v) {
+    var step = roundTo;
+    for (final (from, s) in roundTiers) {
+      if (v >= from) step = s;
+    }
+    return step;
+  }
+
   /// Range of the list, in this currency, when it is the home currency.
   final double minValue;
   final double maxValue;
@@ -55,7 +83,11 @@ class CurrencyInfo {
 
 const cad = CurrencyInfo(
   code: 'CAD',
+  name: 'Canadian dollar',
+  flag: '🇨🇦',
   symbol: r'$',
+  qualifiedSymbol: r'CA$',
+  seedUnitsPerCad: 1,
   steps: [1, 2, 3, 5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 100, 150, 200],
   extras: [1, 2, 150, 200],
   bills: [5, 10, 20, 50, 100],
@@ -103,7 +135,10 @@ const cad = CurrencyInfo(
 
 const jpy = CurrencyInfo(
   code: 'JPY',
+  name: 'Japanese yen',
+  flag: '🇯🇵',
   symbol: '¥',
+  seedUnitsPerCad: 110,
   steps: [
     100, 200, 300, 500, 700, 1000, 1500, 2000, 2500, 3000, 4000, 5000,
     6000, 7000, 8000, 10000, 12000, 15000, 20000, //
@@ -121,12 +156,474 @@ const jpy = CurrencyInfo(
   maxValue: 22000,
 );
 
-const currencies = <String, CurrencyInfo>{'CAD': cad, 'JPY': jpy};
+/// Mexican peso. "≈" amounts round to 1 peso under 100, 5 pesos from 100 and
+/// 10 pesos from 1,000, so the figure stays honest but never looks fussy.
+const mxn = CurrencyInfo(
+  code: 'MXN',
+  name: 'Mexican peso',
+  flag: '🇲🇽',
+  symbol: r'$',
+  qualifiedSymbol: r'MX$',
+  seedUnitsPerCad: 13,
+  steps: [
+    10, 20, 30, 50, 70, 100, 150, 200, 300, 400, 500, 700, 1000, 1500, 2000,
+    3000, 4000, //
+  ],
+  extras: [30, 70, 150, 300, 700, 1500, 2000, 3000],
+  bills: [20, 50, 100, 200, 500, 1000],
+  looks: {
+    20: BillLook(
+      Color(0xFF2E8B57),
+      asset: 'assets/bills/mxn_20.png',
+      width: 159,
+      height: 86,
+    ),
+    50: BillLook(
+      Color(0xFF7B3FA0),
+      asset: 'assets/bills/mxn_50.png',
+      width: 86,
+      height: 165,
+      rotate: true,
+    ),
+    100: BillLook(
+      Color(0xFFD32F2F),
+      asset: 'assets/bills/mxn_100.png',
+      width: 80,
+      height: 162,
+      rotate: true,
+    ),
+    200: BillLook(
+      Color(0xFF388E3C),
+      asset: 'assets/bills/mxn_200.png',
+      width: 171,
+      height: 80,
+    ),
+    500: BillLook(
+      Color(0xFF1565C0),
+      asset: 'assets/bills/mxn_500.png',
+      width: 180,
+      height: 80,
+    ),
+    1000: BillLook(
+      Color(0xFF78909C),
+      asset: 'assets/bills/mxn_1000.png',
+      width: 202,
+      height: 86,
+    ),
+  },
+  roundTo: 1,
+  roundTiers: [(100, 5), (1000, 10)],
+  minValue: 15,
+  maxValue: 3000,
+);
 
-/// PLACEHOLDER rates: units of each currency per 1 CAD. Hard-coded for v0.1;
-/// live rates come later. Change the numbers here and nothing else.
-const unitsPerCad = <String, double>{'CAD': 1, 'JPY': 110};
+/// Euro. Whole-euro price tags; "≈" amounts round to 1 euro.
+const eur = CurrencyInfo(
+  code: 'EUR',
+  name: 'Euro',
+  flag: '🇪🇺',
+  symbol: '€',
+  seedUnitsPerCad: 0.65,
+  steps: [1, 2, 3, 5, 7, 10, 15, 20, 25, 30, 40, 50, 70, 100, 150],
+  extras: [1, 2, 3, 30, 150],
+  bills: [5, 10, 20, 50, 100, 200],
+  looks: {
+    5: BillLook(
+      Color(0xFF8E9AA0),
+      asset: 'assets/bills/eur_5.png',
+      width: 320,
+      height: 163,
+    ),
+    10: BillLook(
+      Color(0xFFD0443E),
+      asset: 'assets/bills/eur_10.png',
+      width: 320,
+      height: 168,
+    ),
+    20: BillLook(
+      Color(0xFF3E7FC4),
+      asset: 'assets/bills/eur_20.png',
+      width: 320,
+      height: 172,
+    ),
+    50: BillLook(
+      Color(0xFFE98A2B),
+      asset: 'assets/bills/eur_50.png',
+      width: 320,
+      height: 174,
+    ),
+    100: BillLook(
+      Color(0xFF4C9A52),
+      asset: 'assets/bills/eur_100.png',
+      width: 320,
+      height: 167,
+    ),
+    200: BillLook(
+      Color(0xFFC8A04A),
+      asset: 'assets/bills/eur_200.png',
+      width: 320,
+      height: 158,
+    ),
+  },
+  roundTo: 1,
+  minValue: 0.9,
+  maxValue: 150,
+);
 
-/// How many [foreign] units one [home] unit buys.
-double rateFor(String home, String foreign) =>
-    unitsPerCad[foreign]! / unitsPerCad[home]!;
+/// US dollar. The \$1 is left out (no image); the \$2 is real but rare.
+const usd = CurrencyInfo(
+  code: 'USD',
+  name: 'US dollar',
+  flag: '🇺🇸',
+  symbol: r'$',
+  qualifiedSymbol: r'US$',
+  seedUnitsPerCad: 0.71,
+  steps: [1, 2, 3, 5, 7, 10, 15, 20, 25, 30, 40, 50, 60, 75, 100, 150],
+  extras: [1, 3, 150],
+  bills: [2, 5, 10, 20, 50, 100],
+  looks: {
+    2: BillLook(
+      Color(0xFF8A8F5A),
+      asset: 'assets/bills/usd_2.png',
+      width: 320,
+      height: 137,
+    ),
+    5: BillLook(
+      Color(0xFF8E6BBF),
+      asset: 'assets/bills/usd_5.png',
+      width: 320,
+      height: 136,
+    ),
+    10: BillLook(
+      Color(0xFFE58F2A),
+      asset: 'assets/bills/usd_10.png',
+      width: 320,
+      height: 137,
+    ),
+    20: BillLook(
+      Color(0xFF6BAA75),
+      asset: 'assets/bills/usd_20.png',
+      width: 320,
+      height: 137,
+    ),
+    50: BillLook(
+      Color(0xFFD66A8E),
+      asset: 'assets/bills/usd_50.png',
+      width: 320,
+      height: 137,
+    ),
+    100: BillLook(
+      Color(0xFF4A7FC1),
+      asset: 'assets/bills/usd_100.png',
+      width: 320,
+      height: 135,
+    ),
+  },
+  roundTo: 1,
+  minValue: 0.9,
+  maxValue: 150,
+);
+
+/// Colombian peso. "≈" amounts round to 100 pesos, 500 from 10,000 and
+/// 1,000 from 100,000.
+const cop = CurrencyInfo(
+  code: 'COP',
+  name: 'Colombian peso',
+  flag: '🇨🇴',
+  symbol: r'$',
+  qualifiedSymbol: r'COL$',
+  seedUnitsPerCad: 2450,
+  steps: [
+    2000,
+    3000,
+    5000,
+    7000,
+    10000,
+    15000,
+    20000,
+    25000,
+    30000,
+    40000,
+    50000,
+    70000,
+    100000,
+    150000,
+    200000,
+    300000,
+    400000,
+    500000,
+  ],
+  extras: [3000, 15000, 30000, 150000, 200000, 300000, 500000],
+  bills: [2000, 5000, 10000, 20000, 50000, 100000],
+  looks: {
+    2000: BillLook(
+      Color(0xFF3F7FBF),
+      asset: 'assets/bills/cop_2000.png',
+      width: 320,
+      height: 164,
+    ),
+    5000: BillLook(
+      Color(0xFF8D6E4A),
+      asset: 'assets/bills/cop_5000.png',
+      width: 320,
+      height: 156,
+    ),
+    10000: BillLook(
+      Color(0xFFC62828),
+      asset: 'assets/bills/cop_10000.png',
+      width: 320,
+      height: 152,
+    ),
+    20000: BillLook(
+      Color(0xFFEF8A1F),
+      asset: 'assets/bills/cop_20000.png',
+      width: 320,
+      height: 146,
+    ),
+    50000: BillLook(
+      Color(0xFF7B4DA8),
+      asset: 'assets/bills/cop_50000.png',
+      width: 320,
+      height: 142,
+    ),
+    100000: BillLook(
+      Color(0xFF3F9142),
+      asset: 'assets/bills/cop_100000.png',
+      width: 320,
+      height: 138,
+    ),
+  },
+  roundTo: 100,
+  roundTiers: [(10000, 500), (100000, 1000)],
+  minValue: 2000,
+  maxValue: 500000,
+);
+
+/// Brazilian real.
+const brl = CurrencyInfo(
+  code: 'BRL',
+  name: 'Brazilian real',
+  flag: '🇧🇷',
+  symbol: r'R$',
+  seedUnitsPerCad: 3.9,
+  steps: [
+    1,
+    2,
+    3,
+    5,
+    7,
+    10,
+    15,
+    20,
+    25,
+    30,
+    40,
+    50,
+    70,
+    100,
+    150,
+    200,
+    300,
+    500,
+    700,
+  ],
+  extras: [3, 30, 300, 500, 700],
+  bills: [2, 5, 10, 20, 50, 100, 200],
+  looks: {
+    2: BillLook(
+      Color(0xFF6C8CA8),
+      asset: 'assets/bills/brl_2.png',
+      width: 320,
+      height: 171,
+    ),
+    5: BillLook(
+      Color(0xFF8E4DB0),
+      asset: 'assets/bills/brl_5.png',
+      width: 320,
+      height: 161,
+    ),
+    10: BillLook(
+      Color(0xFFB71C3C),
+      asset: 'assets/bills/brl_10.png',
+      width: 320,
+      height: 154,
+    ),
+    20: BillLook(
+      Color(0xFFE3B21A),
+      asset: 'assets/bills/brl_20.png',
+      width: 320,
+      height: 146,
+    ),
+    50: BillLook(
+      Color(0xFFC9A87A),
+      asset: 'assets/bills/brl_50.png',
+      width: 320,
+      height: 149,
+    ),
+    100: BillLook(
+      Color(0xFF2F6FB5),
+      asset: 'assets/bills/brl_100.png',
+      width: 320,
+      height: 143,
+    ),
+    200: BillLook(
+      Color(0xFF8A8A86),
+      asset: 'assets/bills/brl_200.png',
+      width: 320,
+      height: 146,
+    ),
+  },
+  roundTo: 1,
+  roundTiers: [(100, 5)],
+  minValue: 2,
+  maxValue: 800,
+);
+
+/// Peruvian sol.
+const pen = CurrencyInfo(
+  code: 'PEN',
+  name: 'Peruvian sol',
+  flag: '🇵🇪',
+  symbol: r'S/',
+  seedUnitsPerCad: 2.45,
+  steps: [1, 2, 3, 5, 7, 10, 15, 20, 30, 40, 50, 70, 100, 150, 200, 300, 500],
+  extras: [3, 5, 30, 300, 500],
+  bills: [10, 20, 50, 100, 200],
+  looks: {
+    10: BillLook(
+      Color(0xFF3F9A5B),
+      asset: 'assets/bills/pen_10.png',
+      width: 320,
+      height: 148,
+    ),
+    20: BillLook(
+      Color(0xFFC9A227),
+      asset: 'assets/bills/pen_20.png',
+      width: 320,
+      height: 146,
+    ),
+    50: BillLook(
+      Color(0xFFC62F2F),
+      asset: 'assets/bills/pen_50.png',
+      width: 320,
+      height: 151,
+    ),
+    100: BillLook(
+      Color(0xFF2F6FB5),
+      asset: 'assets/bills/pen_100.png',
+      width: 320,
+      height: 140,
+    ),
+    200: BillLook(
+      Color(0xFF9D8FD0),
+      asset: 'assets/bills/pen_200.png',
+      width: 320,
+      height: 135,
+    ),
+  },
+  roundTo: 1,
+  roundTiers: [(100, 5)],
+  minValue: 2,
+  maxValue: 500,
+);
+
+/// Ethiopian birr. The notes are small next to prices (the 200 is the
+/// largest), so the list runs well past them.
+const etb = CurrencyInfo(
+  code: 'ETB',
+  name: 'Ethiopian birr',
+  flag: '🇪🇹',
+  symbol: r'Br',
+  seedUnitsPerCad: 113,
+  steps: [
+    10,
+    20,
+    30,
+    50,
+    70,
+    100,
+    150,
+    200,
+    300,
+    500,
+    700,
+    1000,
+    1500,
+    2000,
+    3000,
+    5000,
+    7000,
+    10000,
+    15000,
+    20000,
+  ],
+  extras: [300, 500, 1000, 2000, 5000, 10000, 20000],
+  bills: [1, 5, 10, 50, 100, 200],
+  looks: {
+    1: BillLook(
+      Color(0xFF9A8A80),
+      asset: 'assets/bills/etb_1.png',
+      width: 320,
+      height: 142,
+    ),
+    5: BillLook(
+      Color(0xFF6F8F86),
+      asset: 'assets/bills/etb_5.png',
+      width: 320,
+      height: 142,
+    ),
+    10: BillLook(
+      Color(0xFF4CAF68),
+      asset: 'assets/bills/etb_10.png',
+      width: 320,
+      height: 151,
+    ),
+    50: BillLook(
+      Color(0xFFD0443E),
+      asset: 'assets/bills/etb_50.png',
+      width: 320,
+      height: 154,
+    ),
+    100: BillLook(
+      Color(0xFF3B7DC4),
+      asset: 'assets/bills/etb_100.png',
+      width: 320,
+      height: 148,
+    ),
+    200: BillLook(
+      Color(0xFF9B8FD0),
+      asset: 'assets/bills/etb_200.png',
+      width: 320,
+      height: 155,
+    ),
+  },
+  roundTo: 1,
+  roundTiers: [(100, 5), (1000, 10), (10000, 100)],
+  minValue: 100,
+  maxValue: 22000,
+);
+
+/// Every supported currency (the picker sorts them by name). Adding one is a data entry
+/// here (plus its note images in assets/bills/).
+final currencies = <String, CurrencyInfo>{
+  for (final c in const [cad, usd, mxn, cop, brl, pen, eur, etb, jpy])
+    c.code: c,
+};
+
+/// Bundled fallback rates: units of each currency per 1 CAD. Used only when
+/// there is no cached or live rate. Live rates come from RateRepository.
+Map<String, double> get bundledUnitsPerCad => {
+  for (final c in currencies.values) c.code: c.seedUnitsPerCad,
+};
+
+/// The symbol to print for [c] next to [other]: "CA\$" / "MX\$" when both
+/// sides share the plain symbol, otherwise just the plain one.
+String symbolFor(CurrencyInfo c, CurrencyInfo other) =>
+    c.symbol == other.symbol ? (c.qualifiedSymbol ?? c.code) : c.symbol;
+
+/// How many [foreign] units one [home] unit buys. [table] is units per 1 CAD
+/// (defaults to the bundled fallback).
+double rateFor(String home, String foreign, [Map<String, double>? table]) {
+  final t = table ?? bundledUnitsPerCad;
+  return t[foreign]! / t[home]!;
+}

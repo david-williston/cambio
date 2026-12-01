@@ -9,3 +9,19 @@ Personal-use app. Not for redistribution without checking these terms.
 - `jpy_2000.png`: Series D (Shureimon), Wikimedia Commons
   `File:2000_yen_banknote_(Series_D),_obverse.png`, 960px thumbnail. Public domain in Japan
   (Copyright Act Art. 13).
+- `mxn_*.png`: Banco de México (Banxico) family G front-side images, from
+  banxico.org.mx/multimedia/, copied from Effectivo's local previews (small, low resolution).
+  As Effectivo's `docs/bill-images.md` notes, Mexican law (Ley Monetaria art. 17, not verified
+  against Banxico) restricts reproducing banknotes without authorization, so these are for
+  personal use only and must not ship publicly.
+- `eur_5.png` to `eur_200.png`: Europa series front sides from the ECB's banknote specimen
+  images (ecb.europa.eu), copied from Effectivo's local previews (320px wide). Terms of reuse
+  not verified here; check the ECB's reproduction rules before redistributing. (No 500: no
+  longer issued.)
+- `usd_*.png`, `cop_*.png`, `brl_*.png`, `pen_*.png`: copied from Effectivo's local previews
+  (320px wide). Effectivo says its images come from each central bank's own website (the US
+  from uscurrency.gov); the exact pages for COP (Banco de la Republica), BRL (Banco Central do
+  Brasil) and PEN (BCRP) are not recorded there. Each country has its own reproduction rules;
+  check them before redistributing.
+- `etb_*.png`: copied from Effectivo's local previews. The 2020-series 10, 50, 100 and 200 are
+  CC0 scans from Wikimedia Commons; the source of the older 5 and 1 is not recorded.

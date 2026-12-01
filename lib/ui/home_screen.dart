@@ -2,37 +2,133 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../data/currencies.dart';
+import '../logic/currency_choice.dart';
+import '../logic/rate_controller.dart';
 import '../logic/rows.dart';
 import '../strings.dart';
 import 'bill_chip.dart';
+import 'currency_picker.dart';
 import 'number_pad.dart';
+import 'rate_status.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, required this.rates});
+
+  final RateController rates;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+  /// Left side (your money) and right side (the money you are looking at).
   CurrencyInfo home = cad;
   CurrencyInfo foreign = jpy;
 
   /// Calculator: which currency the typed digits are in, and the digits.
-  String active = 'CAD';
+  bool activeHome = true;
   String digits = '';
   bool padOpen = false;
 
   static const _maxDigits = 12;
   static const _maxValue = 999999999999;
 
-  double get rate => rateFor(home.code, foreign.code);
+  String get active => activeHome ? home.code : foreign.code;
 
-  void _swap() => setState(() {
-    final t = home;
-    home = foreign;
-    foreign = t;
-  });
+  RateController get _rates => widget.rates;
+
+  double _rateFor(String h, String f) => _rates.snapshot.rate(h, f);
+
+  double get rate => _rateFor(home.code, foreign.code);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _rates.addListener(_onRates);
+    _rates.start();
+    CurrencyChoice.load().then((pair) {
+      if (!mounted) return;
+      setState(() {
+        home = pair.$1;
+        foreign = pair.$2;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _rates.removeListener(_onRates);
+    super.dispose();
+  }
+
+  void _onRates() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _rates.refresh();
+  }
+
+  void _swap() {
+    setState(() {
+      final h = home;
+      home = foreign;
+      foreign = h;
+      // The typed digits stay with their currency, which changed sides.
+      activeHome = !activeHome;
+    });
+    CurrencyChoice.save(home, foreign);
+  }
+
+  /// Opens the currency sheet for one side. Picking the other side's
+  /// currency swaps the sides. Never fetches: one fetch covers every pair.
+  Future<void> _pick({required bool left}) async {
+    final current = left ? home : foreign;
+    final other = left ? foreign : home;
+    final c = await pickCurrency(
+      context,
+      title: left ? Strings.pickHome : Strings.pickForeign,
+      current: current,
+      other: other,
+    );
+    if (!mounted || c == null || c.code == current.code) return;
+    if (c.code == other.code) return _swap();
+    setState(() {
+      if (left) {
+        home = c;
+      } else {
+        foreign = c;
+      }
+      // Digits typed in the old currency would mislead: start clean.
+      digits = '';
+    });
+    CurrencyChoice.save(home, foreign);
+  }
+
+  Widget _codeLabel(CurrencyInfo c, {required bool left}) => InkWell(
+    key: Key(left ? 'code-home' : 'code-foreign'),
+    onTap: () => _pick(left: left),
+    borderRadius: BorderRadius.circular(8),
+    child: Tooltip(
+      message: Strings.changeCurrency,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(c.code, style: _head),
+              const Icon(Icons.expand_more, size: 26),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 
   void _digit(int d) => setState(() {
     if (digits.length >= _maxDigits) return;
@@ -55,7 +151,12 @@ class _HomeScreenState extends State<HomeScreen> {
         centerTitle: true,
         title: Row(
           children: [
-            Expanded(child: Text(home.code, style: _head)),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: _codeLabel(home, left: true),
+              ),
+            ),
             SizedBox(
               width: _centreWidth,
               child: Center(
@@ -72,23 +173,49 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             Expanded(
-              child: Text(foreign.code, style: _head, textAlign: TextAlign.end),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: _codeLabel(foreign, left: false),
+              ),
             ),
           ],
         ),
       ),
       body: Column(
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: Text(
+              rateStatus(
+                _rates.snapshot,
+                home.code,
+                foreign.code,
+                _rates.repository.now(),
+              ),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
           Expanded(
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              itemCount: rows.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 4),
-              itemBuilder: (_, i) => _RowTile(
-                row: rows[i],
-                home: home,
-                foreign: foreign,
-                fmt: fmt,
+            child: RefreshIndicator(
+              onRefresh: () => _rates.refresh(force: true),
+              child: ListView.separated(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                itemCount: rows.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 4),
+                itemBuilder: (_, i) => _RowTile(
+                  row: rows[i],
+                  home: home,
+                  foreign: foreign,
+                  fmt: fmt,
+                ),
               ),
             ),
           ),
@@ -113,7 +240,7 @@ class _HomeScreenState extends State<HomeScreen> {
           : (amount == null
                 ? ''
                 : fmt.format(
-                    convertWhole(amount, rateFor(other.code, c.code)),
+                    convertWhole(amount, _rateFor(other.code, c.code)),
                   ));
       return Expanded(
         child: GestureDetector(
@@ -121,10 +248,10 @@ class _HomeScreenState extends State<HomeScreen> {
             if (active != c.code) {
               // Carry the shown value across so switching fields feels natural.
               if (amount != null) {
-                final v = convertWhole(amount, rateFor(active, c.code));
+                final v = convertWhole(amount, _rateFor(active, c.code));
                 digits = v <= 0 ? '' : '${v < _maxValue ? v : _maxValue}';
               }
-              active = c.code;
+              activeHome = c.code == home.code;
             }
             padOpen = true;
           }),
@@ -144,21 +271,28 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             child: Row(
               children: [
-                Text(
-                  c.symbol,
-                  style: TextStyle(
-                    fontSize: 26,
-                    color: scheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(width: 6),
+                // Symbol and amount shrink together, so a long symbol
+                // (CA\$, COL\$) never pushes the field past its width.
                 Expanded(
-                  child: text.isEmpty
-                      ? FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text(
+                          symbolFor(c, other),
+                          style: TextStyle(
+                            fontSize: 26,
+                            color: scheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        if (text.isEmpty)
+                          Text(
                             Strings.enterAmount,
                             maxLines: 1,
                             style: TextStyle(
@@ -167,19 +301,18 @@ class _HomeScreenState extends State<HomeScreen> {
                                 alpha: 0.6,
                               ),
                             ),
-                          ),
-                        )
-                      : FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
+                          )
+                        else
+                          Text(
                             text,
                             style: const TextStyle(
                               fontSize: 32,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
-                        ),
+                      ],
+                    ),
+                  ),
                 ),
                 if (text.isNotEmpty)
                   Text(
@@ -266,8 +399,8 @@ class _RowTile extends StatelessWidget {
           )
         : TextStyle(fontSize: 34, fontWeight: FontWeight.w700, color: dim);
 
-    String label(CurrencyInfo c, int amount) =>
-        '${c.symbol}${fmt.format(amount)}';
+    String label(CurrencyInfo c, CurrencyInfo other, int amount) =>
+        '${symbolFor(c, other)}${fmt.format(amount)}';
 
     return Padding(
       padding: const EdgeInsets.only(top: 26, bottom: 18),
@@ -291,8 +424,8 @@ class _RowTile extends StatelessWidget {
             return w;
           }
 
-          final homeText = label(home, row.homeAmount);
-          final foreignText = label(foreign, row.foreignAmount);
+          final homeText = label(home, foreign, row.homeAmount);
+          final foreignText = label(foreign, home, row.foreignAmount);
           final homeStyle = styleFor(homeExact);
           final foreignStyle = styleFor(!homeExact);
           final widest = [
