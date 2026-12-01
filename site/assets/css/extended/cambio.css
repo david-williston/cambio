@@ -99,3 +99,5 @@ h1, h2, h3 { letter-spacing: -0.01em; }
 .cb-footer-more { padding-top: 0; }
 .cb-footer-more a { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) { .cb-proj:hover { transform: none; } }
+
+.cb-version { align-self: center; font-size: 0.85rem; opacity: 0.75; }

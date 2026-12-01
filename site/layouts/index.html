@@ -9,6 +9,7 @@
       <h1>{{ $p.heroTitle }}</h1>
       <p class="cb-lead">{{ $p.heroLead | markdownify }}</p>
       <a class="cb-btn" href="{{ .Site.Params.githubURL }}/releases/latest" rel="noopener">{{ $p.downloadBtn }} ↓</a>
+      <span class="cb-version">v{{ .Site.Params.appVersion }}</span>
       <a class="cb-btn cb-btn-alt" href="{{ .Site.Params.githubURL }}" rel="noopener">{{ $p.codeBtn }} →</a>
       <a class="cb-btn cb-btn-alt" href="{{ "privacy/" | relLangURL }}">{{ $p.privacyBtn }}</a>
       <p class="cb-note">{{ $p.heroNote }}</p>

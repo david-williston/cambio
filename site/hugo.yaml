@@ -27,6 +27,7 @@ params:
   ShowCodeCopyButtons: false
   displayFullLangName: true
   githubURL: https://github.com/david-williston/cambio
+  appVersion: "0.2.0"
   label:
     text: Cambio
     icon: cambio-icon-64.png
