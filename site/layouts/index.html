@@ -1,6 +1,50 @@
 {{- define "main" }}
-<article class="post-single">
-  <header class="post-header"><h1 class="post-title">{{ .Title }}</h1></header>
-  <div class="post-content">{{ .Content }}</div>
-</article>
+{{- $p := .Params }}
+<div class="cb">
+
+  <section class="cb-hero">
+    <div class="cb-hero-text">
+      <img class="cb-appicon" src="{{ "cambio-icon-64.png" | relURL }}" alt="Cambio app icon" width="88" height="88">
+      <span class="cb-badge">{{ $p.badge }}</span>
+      <h1>{{ $p.heroTitle }}</h1>
+      <p class="cb-lead">{{ $p.heroLead | markdownify }}</p>
+      <a class="cb-btn" href="{{ .Site.Params.githubURL }}" rel="noopener">{{ $p.codeBtn }} →</a>
+      <a class="cb-btn cb-btn-alt" href="{{ "privacy/" | relLangURL }}">{{ $p.privacyBtn }}</a>
+      <p class="cb-note">{{ $p.heroNote }}</p>
+    </div>
+    {{- with index $p.shots 0 }}
+    <figure class="cb-phone cb-phone-hero"><img src="{{ .src | relURL }}" alt="{{ .alt }}"></figure>
+    {{- end }}
+  </section>
+
+  <section class="cb-features">
+    <h2>{{ $p.howTitle }}</h2>
+    <p class="cb-sub">{{ $p.howSub }}</p>
+    <div class="cb-grid3">
+      {{- range $p.features }}
+      <div class="cb-feat"><span>{{ .icon }}</span><h3>{{ .title }}</h3><p>{{ .body | markdownify }}</p></div>
+      {{- end }}
+    </div>
+  </section>
+
+  <section class="cb-band">
+    <div class="cb-shots">
+      {{- range after 1 $p.shots }}
+      <figure class="cb-phone"><img src="{{ .src | relURL }}" alt="{{ .alt }}" loading="lazy"></figure>
+      {{- end }}
+    </div>
+    <div class="cb-band-text">
+      <h2>{{ $p.whyTitle }}</h2>
+      <p class="cb-lead">{{ $p.whyBody }}</p>
+    </div>
+  </section>
+
+  <section class="cb-cta">
+    <a href="https://straycats.love/?ref=cambio-site" rel="noopener"><img class="cb-makers-logo" src="{{ "images/straycats-logo.png" | relURL }}" alt="{{ $p.makersLogoAlt }}" loading="lazy"></a>
+    <h2>{{ $p.makersTitle }}</h2>
+    <p>{{ $p.makersBody }}</p>
+    <p class="cb-links"><a href="https://straycats.love/?ref=cambio-site" rel="noopener">straycats.love</a></p>
+  </section>
+
+</div>
 {{- end }}

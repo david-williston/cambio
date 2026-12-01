@@ -1,13 +1,82 @@
+/* Cambio's look follows the Effectivo site: Nunito, big rounded gradient
+   sections, phone frames, pill buttons. Colours come from the Cambio icon. */
 :root { --cambio-green: #2E7D5B; }
 :root, .light { --tertiary: var(--cambio-green); }
 .dark { --cambio-green: #6fcf9f; }
 a { text-decoration-color: var(--cambio-green); }
 .post-content a { box-shadow: 0 1px 0 var(--cambio-green); }
-.shots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 1.5rem 0; }
-@media (max-width: 640px) { .shots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.shots figure { margin: 0; }
-.shots img { width: 100%; height: auto; border-radius: 12px; }
-.shots figcaption { font-size: 0.85rem; text-align: center; color: var(--secondary); }
-.makers { border: 2px solid var(--cambio-green); border-radius: 16px; padding: 1.2rem; text-align: center; margin: 2rem 0; }
-.makers img { max-width: 220px; height: auto; }
-.makers h2 { margin-top: 0; }
+
+body, h1, h2, h3, .logo, .menu { font-family: "Nunito", system-ui, sans-serif; }
+h1, h2, h3 { letter-spacing: -0.01em; }
+.main:has(.cb) { max-width: 1120px; }
+
+.cb { --green-a:#3a9d74; --green-b:#2E7D5B; --green-c:#1c5a41; --deep-a:#0e3a2a; --deep-b:#164d38; --gold:#ffd66b; --amber:#ffb86b; }
+
+.cb-hero { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 40px; align-items: center;
+  margin: 24px 0 56px; padding: 48px; border-radius: 28px; color: #fff; overflow: hidden;
+  background: linear-gradient(160deg, var(--deep-a), var(--green-c) 55%, var(--green-b)); }
+.cb-hero h1 { font-size: clamp(2rem, 4.5vw, 3.2rem); line-height: 1.08; font-weight: 900; margin: 14px 0 12px; color: #fff; }
+.cb-lead { font-size: 1.12rem; line-height: 1.55; }
+.cb-hero .cb-lead { color: rgba(255,255,255,.9); }
+.cb-appicon { display: block; width: 88px; height: 88px; border-radius: 20px; margin: 0 0 14px; box-shadow: 0 10px 24px -8px rgba(0,0,0,.55); }
+.cb-badge { display: inline-block; padding: 6px 14px; border-radius: 999px; font-size: .85rem; font-weight: 800; color: #2b1a00; background: var(--amber); }
+.cb-note { margin: 16px 0 0; font-size: .9rem; color: rgba(255,255,255,.75); }
+.cb-btn { display: inline-block; margin: 4px 8px 4px 0; padding: 12px 22px; border-radius: 999px; font-weight: 800; text-decoration: none;
+  color: #0e3a2a; background: var(--gold); box-shadow: 0 6px 18px rgba(255,214,107,.3); transition: background .15s ease, transform .15s ease; }
+.cb-btn:hover { background: #fff; transform: translateY(-1px); }
+.cb-btn-alt { background: transparent; color: #fff; border: 2px solid rgba(255,255,255,.7); box-shadow: none; }
+.cb-btn-alt:hover { background: rgba(255,255,255,.15); }
+
+.cb-phone { margin: 0; border-radius: 34px; border: 7px solid #0d0d12; background: #0d0d12; overflow: hidden;
+  box-shadow: 0 24px 50px -18px rgba(0,0,0,.55); max-width: 290px; width: 100%; justify-self: center; }
+.cb-phone img { display: block; width: 100%; height: auto; border-radius: 26px; }
+.cb-phone-hero { max-width: 300px; transform: rotate(2.5deg); }
+
+.cb-sub { text-align: center; max-width: 620px; margin: 0 auto 28px; color: var(--secondary); font-size: 1.05rem; }
+.cb h2 { font-size: clamp(1.5rem, 3vw, 2.1rem); font-weight: 900; text-align: center; margin: 0 0 10px; }
+
+.cb-features { margin-bottom: 56px; }
+.cb-grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.cb-feat { padding: 22px; border-radius: 22px; background: var(--code-bg); border: 1px solid var(--border); }
+.cb-feat span { font-size: 1.7rem; }
+.cb-feat h3 { margin: 8px 0 6px; font-size: 1.1rem; font-weight: 900; }
+.cb-feat p { margin: 0; color: var(--secondary); line-height: 1.5; font-size: .98rem; }
+.cb-feat a { color: var(--cambio-green); text-decoration: underline; }
+
+.cb-band { display: grid; grid-template-columns: 1.4fr 0.6fr; gap: 36px; align-items: center;
+  margin: 0 0 56px; padding: 44px; border-radius: 28px; color: #fff;
+  background: linear-gradient(160deg, var(--green-a), var(--green-c)); }
+.cb-band h2 { text-align: left; color: #fff; }
+.cb-band .cb-lead { color: rgba(255,255,255,.92); }
+.cb-shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.cb-shots .cb-phone { border-width: 5px; border-radius: 26px; }
+.cb-shots .cb-phone img { border-radius: 21px; }
+.cb-shots .cb-phone:nth-child(2) { transform: translateY(18px); }
+
+.cb-cta { text-align: center; padding: 44px 24px; border-radius: 28px; margin-bottom: 24px; color: #fff;
+  background: linear-gradient(160deg, var(--green-b), var(--green-c)); }
+.cb-cta h2 { color: #fff; }
+.cb-cta p { margin: 6px auto; max-width: 560px; color: rgba(255,255,255,.9); }
+.cb-makers-logo { display: block; max-width: 220px; height: auto; margin: 0 auto 14px; border-radius: 18px; }
+.cb-links a { display: inline-block; margin-top: 10px; padding: 10px 20px; border-radius: 999px; font-weight: 800;
+  text-decoration: none; color: #0e3a2a; background: #fff; box-shadow: none; }
+
+/* Privacy page: the same font and rounded, soft feel */
+.post-single .post-title { font-weight: 900; }
+.post-content ul { padding-left: 1.2rem; }
+
+@media (max-width: 860px) {
+  .cb-hero, .cb-band { grid-template-columns: 1fr; padding: 28px 20px; gap: 28px; }
+  .cb-hero { text-align: center; }
+  .cb-appicon { margin-left: auto; margin-right: auto; }
+  .cb-phone-hero { transform: none; }
+  .cb-grid3 { grid-template-columns: 1fr; }
+  .cb-band h2 { text-align: center; }
+  .cb-band-text { text-align: center; }
+}
+@media (max-width: 560px) { .cb-shots { grid-template-columns: 1fr; } .cb-shots .cb-phone { max-width: 220px; transform: none !important; } }
+@media (prefers-reduced-motion: no-preference) {
+  .cb-phone-hero { transition: transform .4s ease; }
+  .cb-phone-hero:hover { transform: rotate(0deg) translateY(-4px); }
+}
+@media (prefers-reduced-motion: reduce) { .cb-btn:hover { transform: none; } }
