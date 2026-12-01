@@ -13,6 +13,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Always offline: the app shows the bundled 110 rate.
@@ -38,6 +39,13 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    PackageInfo.setMockInitialValues(
+      appName: 'Cambio',
+      packageName: 'com.willistontechnical.cambio',
+      version: '0.1.0',
+      buildNumber: '1',
+      buildSignature: '',
+    );
     Glint.idleEnabled = false; // no idle timers left running in tests
   });
 
@@ -197,6 +205,12 @@ void main() {
       await tester.pump();
       expect(find.text('From the maker of Cambio'), findsOneWidget);
       expect(find.text('straycats.love'), findsWidgets);
+      await tester.dragUntilVisible(
+        find.byKey(const Key('app-version')),
+        find.byType(ListView),
+        const Offset(0, -400),
+      );
+      await tester.pump();
       expect(tester.takeException(), isNull);
     });
   }
@@ -315,5 +329,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('ticker-static')), findsOneWidget);
     expect(find.byKey(const Key('ticker-moving')), findsNothing);
+  });
+
+  testWidgets('shows the app version at the bottom of the list', (
+    tester,
+  ) async {
+    reduceMotion(tester);
+    await tester.pumpWidget(offlineApp());
+    await tester.pumpAndSettle();
+    await tester.dragUntilVisible(
+      find.text('Cambio 0.1.0 (1)'),
+      find.byType(ListView),
+      const Offset(0, -400),
+    );
+    expect(find.text('Cambio 0.1.0 (1)'), findsOneWidget);
   });
 }

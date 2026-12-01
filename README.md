@@ -54,3 +54,19 @@ client and clock) and `lib/logic/rate_controller.dart` (a `ChangeNotifier` for t
 ## Website
 
 The project site (Hugo + PaperMod, English and Spanish) lives in `site/` and is published to GitHub Pages at https://david-williston.github.io/cambio/. Build it locally with `hugo --source site --minify` (clone with `--recurse-submodules` for the theme).
+
+## Versioning and releases
+
+Versions follow [semantic versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
+MAJOR is a breaking change, MINOR adds features, PATCH fixes bugs. The version lives in
+`pubspec.yaml` as `version: X.Y.Z+N`, where `N` is the build number and goes up with every
+release. The app shows it at the bottom of the list ("Cambio 0.1.0 (1)").
+
+Releases are tagged `vX.Y.Z` and published on GitHub with the APK attached. To build one:
+
+```bash
+flutter build apk --release   # build/app/outputs/flutter-apk/app-release.apk
+```
+
+Release APKs are currently signed with the debug key (there is no upload keystore yet). That
+is fine for sideloading, but not for the Play Store.

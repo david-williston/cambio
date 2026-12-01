@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/currencies.dart';
@@ -219,13 +220,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 physics: const AlwaysScrollableScrollPhysics(),
                 // Stray Cats cards: compact at the start and middle, full at the
                 // end. Rows keep their own count for the ledger bands.
-                itemCount: rows.length + 3,
+                itemCount: rows.length + 4,
                 itemBuilder: (_, i) {
                   final mid = rows.length ~/ 2;
                   if (i == 0 || i == mid + 1) {
                     return const _StrayCatsCard(compact: true);
                   }
                   if (i == rows.length + 2) return const _StrayCatsCard();
+                  if (i == rows.length + 3) return const _VersionLabel();
                   final n = i <= mid ? i - 1 : i - 2;
                   return ColoredBox(
                     // Ledger bands: every other row (bill and numbers
@@ -776,6 +778,33 @@ class _StrayCatsCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "Cambio 0.1.0 (1)": the app version, small and muted at the very bottom.
+class _VersionLabel extends StatelessWidget {
+  const _VersionLabel();
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<PackageInfo>(
+      future: PackageInfo.fromPlatform(),
+      builder: (context, snap) {
+        final info = snap.data;
+        if (info == null) return const SizedBox(height: 40);
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          child: Text(
+            'Cambio ${info.version} (${info.buildNumber})',
+            key: const Key('app-version'),
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        );
+      },
     );
   }
 }
