@@ -25,6 +25,10 @@ Personal-use app. Not for redistribution without checking these terms.
   check them before redistributing.
 - `etb_*.png`: copied from Effectivo's local previews. The 2020-series 10, 50, 100 and 200 are
   CC0 scans from Wikimedia Commons; the source of the older 5 and 1 is not recorded.
+- `vnd_10000` to `vnd_500000`: the obverse (Ho Chi Minh side) of the six polymer notes, cut from
+  a sheet photo David supplied (front and back of each note), each upscaled 2x. Small source, so
+  slightly soft. Wikimedia Commons has no usable scans of the current State Bank of Vietnam notes.
+  The cotton 1,000, 2,000 and 5,000 notes have no images and show as plain colour chips.
 
 # Other artwork
 

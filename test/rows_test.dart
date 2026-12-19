@@ -237,7 +237,7 @@ void main() {
       }
     }
     expect(currencies.keys.toSet(), {
-      'CAD', 'USD', 'MXN', 'COP', 'BRL', 'PEN', 'EUR', 'ETB', 'JPY', //
+      'CAD', 'USD', 'MXN', 'COP', 'BRL', 'PEN', 'EUR', 'ETB', 'JPY', 'VND', //
     });
   });
 
@@ -285,6 +285,54 @@ void main() {
     expect(row(1).approx, 2400); // 2,444.7
     expect(row(5).approx, 12000); // 12,223.5 -> 500s
     expect(row(50).approx, 122000); // 122,235 -> 1,000s
+  });
+
+  group('VND', () {
+    final rate = rateFor('CAD', 'VND');
+    final rows = buildRows(home: cad, foreign: vnd, rate: rate);
+
+    test('notes in range are bill rows, with no repeated rows', () {
+      for (final n in [20000, 50000, 100000, 200000, 500000]) {
+        final r = rows.firstWhere(
+          (r) => r.exactSide == ExactSide.foreign && r.exact == n,
+        );
+        expect(r.isBill, isTrue, reason: 'VND $n');
+      }
+      final seen = <String>{};
+      for (final r in rows) {
+        expect(seen.add('${r.homeAmount}|${r.foreignAmount}'), isTrue);
+      }
+    });
+
+    test('rounds to 1,000, then 10,000 and 100,000', () {
+      final rows = buildRows(home: cad, foreign: vnd, rate: 18042.49);
+      PriceRow row(int e) =>
+          rows.firstWhere((r) => r.exactSide == ExactSide.home && r.exact == e);
+      expect(row(2).approx, 36000); // 36,085
+      expect(row(5).approx, 90000); // 90,212
+      expect(row(20).approx, 360000); // 360,850 -> 10,000s
+      expect(row(200).approx, 3600000); // 3,608,498 -> 100,000s
+    });
+
+    test('= only when the number needs no rounding', () {
+      PriceRow c2(double rate) => buildRows(
+        home: cad,
+        foreign: vnd,
+        rate: rate,
+      ).firstWhere((r) => r.exactSide == ExactSide.home && r.exact == 2);
+      expect(c2(18000).isExact, isTrue); // 36,000 exactly
+      expect(c2(18042.49).isExact, isFalse); // 36,085 shown as 36,000
+    });
+
+    test('VND home, CAD foreign shows VND notes and a sign', () {
+      final back = buildRows(home: vnd, foreign: cad, rate: 1 / rate);
+      expect(
+        back.any((r) => r.isBill && r.exactSide == ExactSide.home),
+        isTrue,
+      );
+      expect(signFor(vnd, cad), '₫');
+      expect(signFor(vnd, usd), '₫');
+    });
   });
 }
 

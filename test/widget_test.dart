@@ -87,7 +87,7 @@ void main() {
             (_) async => http.Response(
               '{"result":"success","base_code":"CAD","time_last_update_unix":1796000000,'
               '"rates":{"CAD":1,"USD":0.7,"MXN":10,"COP":2500,"BRL":4,"PEN":2.5,'
-              '"EUR":0.6,"ETB":110,"JPY":100}}',
+              '"EUR":0.6,"ETB":110,"JPY":100,"VND":18000}}',
               200,
             ),
           ),
@@ -166,6 +166,9 @@ void main() {
     ('ETB', 'COP'),
     ('USD', 'BRL'),
     ('PEN', 'CAD'),
+    ('CAD', 'VND'),
+    ('VND', 'CAD'),
+    ('USD', 'VND'),
   ]) {
     testWidgets('no overflow at text scale 1.3: ${pair.$1} to ${pair.$2}', (
       tester,
@@ -222,6 +225,8 @@ void main() {
     (('CAD', 'JPY'), 35.0, 44.0),
     (('CAD', 'COP'), 32.0, 44.0),
     (('COP', 'CAD'), null, 44.0),
+    (('CAD', 'VND'), 24.0, 44.0),
+    (('USD', 'VND'), null, 44.0),
   ]) {
     testWidgets(
       'one size per list, symbols centred at 1.0: ${pair.$1} to ${pair.$2}',

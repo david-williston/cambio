@@ -153,6 +153,72 @@ const jpy = CurrencyInfo(
   maxValue: 22000,
 );
 
+/// Vietnamese dong. Price tags say "50k" for 50,000, and the biggest note is
+/// worth under CA$40, so the list runs to millions. The 1,000 to 5,000 notes
+/// are cotton and are only small change, shown as plain colours; the 10,000
+/// and up are polymer, with images (see docs/BILL_SOURCES.md). "≈"
+/// amounts round to 1,000 dong, then 10,000 from 100,000, 50,000 from
+/// 500,000 and 100,000 from 2 million.
+const vnd = CurrencyInfo(
+  code: 'VND',
+  name: 'Vietnamese dong',
+  flag: '🇻🇳',
+  sign: '₫',
+  seedUnitsPerCad: 18000,
+  steps: [
+    5000, 10000, 15000, 20000, 30000, 50000, 70000, 100000, 150000, 200000,
+    300000, 400000, 500000, 700000, 1000000, 1500000, 2000000, 3000000,
+    5000000, //
+  ],
+  extras: [15000, 150000, 300000, 1000000, 2000000, 3000000],
+  bills: [1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000],
+  looks: {
+    1000: BillLook(Color(0xFF8E7BA8)),
+    2000: BillLook(Color(0xFF7C9A8E)),
+    5000: BillLook(Color(0xFF3B7DC4)),
+    10000: BillLook(
+      Color(0xFF8A9A3F),
+      asset: 'assets/bills/vnd_10000.png',
+      width: 356,
+      height: 154,
+    ),
+    20000: BillLook(
+      Color(0xFF3E6FB0),
+      asset: 'assets/bills/vnd_20000.png',
+      width: 356,
+      height: 152,
+    ),
+    50000: BillLook(
+      Color(0xFFD66A8E),
+      asset: 'assets/bills/vnd_50000.png',
+      width: 356,
+      height: 150,
+    ),
+    100000: BillLook(
+      Color(0xFF4C9A52),
+      asset: 'assets/bills/vnd_100000.png',
+      width: 356,
+      height: 152,
+    ),
+    200000: BillLook(
+      Color(0xFFB5603E),
+      asset: 'assets/bills/vnd_200000.png',
+      width: 356,
+      height: 152,
+    ),
+    500000: BillLook(
+      Color(0xFF2A8FA8),
+      asset: 'assets/bills/vnd_500000.png',
+      width: 356,
+      height: 152,
+    ),
+  },
+  roundTo: 1000,
+  roundTiers: [(100000, 10000), (500000, 50000), (2000000, 100000)],
+  minValue: 15000,
+  maxValue: 4000000,
+);
+
 /// Mexican peso. "≈" amounts round to 1 peso under 100, 5 pesos from 100 and
 /// 10 pesos from 1,000, so the figure stays honest but never looks fussy.
 const mxn = CurrencyInfo(
@@ -598,7 +664,7 @@ const etb = CurrencyInfo(
 /// Every supported currency (the picker sorts them by name). Adding one is a data entry
 /// here (plus its note images in assets/bills/).
 final currencies = <String, CurrencyInfo>{
-  for (final c in const [cad, usd, mxn, cop, brl, pen, eur, etb, jpy])
+  for (final c in const [cad, usd, mxn, cop, brl, pen, eur, etb, jpy, vnd])
     c.code: c,
 };
 
