@@ -167,6 +167,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final rows = buildRows(home: home, foreign: foreign, rate: rate);
     final listLayout = _layoutFor(context, rows, fmt, locale);
     return Scaffold(
+      floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
       floatingActionButton: padOpen
           ? null
           : FloatingActionButton(
