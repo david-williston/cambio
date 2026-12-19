@@ -523,6 +523,7 @@ class _ListLayout {
 }
 
 class _RowTile extends StatelessWidget {
+                  onClear: () => setState(() => digits = ''),
   const _RowTile({
     required this.layout,
     required this.glintKey,

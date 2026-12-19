@@ -8,16 +8,25 @@ class NumberPad extends StatelessWidget {
     super.key,
     required this.onDigit,
     required this.onBackspace,
+    required this.onClear,
     required this.onNext,
     required this.nextLabel,
   });
 
   final ValueChanged<int> onDigit;
   final VoidCallback onBackspace;
+
+  /// Long press on the back key: clear the whole amount.
+  final VoidCallback onClear;
   final VoidCallback onNext;
   final String nextLabel;
 
-  Widget _key(BuildContext context, Widget child, VoidCallback onTap) {
+  Widget _key(
+    BuildContext context,
+    Widget child,
+    VoidCallback onTap, {
+    VoidCallback? onLongPress,
+  }) {
     final fg = Theme.of(context).colorScheme.onSurface;
     return Expanded(
       child: Padding(
@@ -33,6 +42,12 @@ class NumberPad extends StatelessWidget {
               HapticFeedback.selectionClick();
               onTap();
             },
+            onLongPress: onLongPress == null
+                ? null
+                : () {
+                    HapticFeedback.mediumImpact();
+                    onLongPress();
+                  },
             child: SizedBox(height: 48, child: Center(child: child)),
           ),
         ),
@@ -61,6 +76,7 @@ class NumberPad extends StatelessWidget {
         Row(children: [for (final d in row) _digit(context, d)]),
       Row(
         children: [
+          _digit(context, 0),
           _key(
             context,
             const Text(
@@ -72,8 +88,24 @@ class NumberPad extends StatelessWidget {
               onDigit(0);
             },
           ),
-          _digit(context, 0),
-          _key(context, const Icon(Icons.backspace_outlined), onBackspace),
+          _key(
+            context,
+            const Text(
+              '000',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+            ),
+            () {
+              onDigit(0);
+              onDigit(0);
+              onDigit(0);
+            },
+          ),
+          _key(
+            context,
+            const Icon(Icons.backspace_outlined),
+            onBackspace,
+            onLongPress: onClear,
+          ),
         ],
       ),
       const SizedBox(height: 4),
