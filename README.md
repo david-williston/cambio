@@ -62,7 +62,7 @@ MAJOR is a breaking change, MINOR adds features, PATCH fixes bugs. The version l
 `pubspec.yaml` as `version: X.Y.Z+N`, where `N` is the build number and goes up with every
 release. The app shows it at the bottom of the list ("Cambio 0.1.0 (1)").
 
-Releases are tagged `vX.Y.Z` and published on GitHub with the APK attached. To build one:
+Releases are tagged `vX.Y.Z` and published on GitHub with the APK attached. Each release also gets a section on the site's What's new page (`site/content/whats-new.md` and `.es.md`). To build one:
 
 ```bash
 flutter build apk --release   # build/app/outputs/flutter-apk/app-release.apk

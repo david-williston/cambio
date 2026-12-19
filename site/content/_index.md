@@ -8,6 +8,7 @@ heroNote: "Early and in progress."
 downloadBtn: "Download for Android (APK)"
 codeBtn: "Code on GitHub"
 privacyBtn: "Privacy"
+whatsNewLabel: "What's new"
 howTitle: "How it works"
 howSub: "Round prices, real banknotes, no mental maths."
 features:

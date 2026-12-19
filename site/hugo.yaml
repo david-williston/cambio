@@ -49,6 +49,7 @@ languages:
       description: "Feel the price, not the math. A currency converter for travellers."
     menu:
       main:
+        - {identifier: whats-new, name: "What's new", url: whats-new/, weight: 5}
         - {identifier: privacy, name: Privacy, url: privacy/, weight: 10}
         - {identifier: github, name: GitHub, url: "https://github.com/david-williston/cambio", weight: 20}
   es:
@@ -59,5 +60,6 @@ languages:
       description: "Siente el precio, no las cuentas. Un conversor de monedas para viajeros."
     menu:
       main:
+        - {identifier: whats-new, name: Novedades, url: whats-new/, weight: 5}
         - {identifier: privacy, name: Privacidad, url: privacy/, weight: 10}
         - {identifier: github, name: GitHub, url: "https://github.com/david-williston/cambio", weight: 20}

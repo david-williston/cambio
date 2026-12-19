@@ -8,6 +8,7 @@ heroNote: "En fase temprana y en desarrollo."
 downloadBtn: "Descargar para Android (APK)"
 codeBtn: "Código en GitHub"
 privacyBtn: "Privacidad"
+whatsNewLabel: "Novedades"
 howTitle: "Cómo funciona"
 howSub: "Precios redondos, billetes reales, sin cuentas de cabeza."
 features:
