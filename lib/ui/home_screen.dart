@@ -167,6 +167,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final rows = buildRows(home: home, foreign: foreign, rate: rate);
     final listLayout = _layoutFor(context, rows, fmt, locale);
     return Scaffold(
+      floatingActionButton: padOpen
+          ? null
+          : FloatingActionButton(
+              tooltip: Strings.openCalculator,
+              // Opens on the right-hand (foreign) amount, the one you read
+              // off price tags; a home amount carries across converted.
+              onPressed: () => setState(() {
+                if (activeHome && digits.isNotEmpty) {
+                  final v = convertWhole(
+                    int.parse(digits),
+                    _rateFor(home.code, foreign.code),
+                  );
+                  digits = v <= 0 ? '' : '${v < _maxValue ? v : _maxValue}';
+                }
+                activeHome = false;
+                padOpen = true;
+              }),
+              child: const Icon(Icons.calculate_outlined),
+            ),
       appBar: AppBar(
         toolbarHeight: 76,
         centerTitle: true,
@@ -262,7 +281,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
             ),
           ),
-          _calculator(fmt),
+          // Closed, the calculator is just the round button; the list gets
+          // the whole screen.
+          if (padOpen) _calculator(fmt, listLayout.size),
         ],
       ),
     );
@@ -377,7 +398,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   static const _head = TextStyle(fontSize: 30, fontWeight: FontWeight.w900);
 
-  Widget _calculator(NumberFormat fmt) {
+  /// [numberSize] is the list's number size, so typed amounts match the rows.
+  Widget _calculator(NumberFormat fmt, double numberSize) {
     final scheme = Theme.of(context).colorScheme;
     final amount = digits.isEmpty ? null : int.parse(digits);
     Widget field(CurrencyInfo c) {
@@ -390,80 +412,76 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 : fmt.format(
                     convertWhole(amount, _rateFor(other.code, c.code)),
                   ));
-      return Expanded(
-        child: GestureDetector(
-          onTap: () => setState(() {
-            if (active != c.code) {
-              // Carry the shown value across so switching fields feels natural.
-              if (amount != null) {
-                final v = convertWhole(amount, _rateFor(active, c.code));
-                digits = v <= 0 ? '' : '${v < _maxValue ? v : _maxValue}';
-              }
-              activeHome = c.code == home.code;
+      return GestureDetector(
+        onTap: () => setState(() {
+          if (active != c.code) {
+            // Carry the shown value across so switching fields feels natural.
+            if (amount != null) {
+              final v = convertWhole(amount, _rateFor(active, c.code));
+              digits = v <= 0 ? '' : '${v < _maxValue ? v : _maxValue}';
             }
-            padOpen = true;
-          }),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: isActive && padOpen
-                  ? scheme.primaryContainer
-                  : scheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: isActive && padOpen
-                    ? scheme.primary
-                    : Colors.transparent,
-                width: 2,
-              ),
+            activeHome = c.code == home.code;
+          }
+          padOpen = true;
+        }),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+          decoration: BoxDecoration(
+            color: isActive && padOpen
+                ? scheme.primaryContainer
+                : scheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: isActive && padOpen ? scheme.primary : Colors.transparent,
+              width: 2,
             ),
-            child: Row(
-              children: [
-                // Code and amount shrink together, so a wide amount never
-                // pushes the field past its width.
-                Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
+          ),
+          child: Row(
+            children: [
+              // Code and amount shrink together, so a wide amount never
+              // pushes the field past its width.
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        c.code,
+                        style: TextStyle(
+                          fontSize: 16,
+                          color: scheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      if (text.isEmpty)
                         Text(
-                          c.code,
+                          Strings.enterAmount,
+                          maxLines: 1,
                           style: TextStyle(
-                            fontSize: 16,
-                            color: scheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 18,
+                            color: scheme.onSurfaceVariant.withValues(
+                              alpha: 0.6,
+                            ),
+                          ),
+                        )
+                      else
+                        Text(
+                          text,
+                          style: TextStyle(
+                            fontSize: numberSize,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        if (text.isEmpty)
-                          Text(
-                            Strings.enterAmount,
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontSize: 18,
-                              color: scheme.onSurfaceVariant.withValues(
-                                alpha: 0.6,
-                              ),
-                            ),
-                          )
-                        else
-                          Text(
-                            text,
-                            style: const TextStyle(
-                              fontSize: 32,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                      ],
-                    ),
+                    ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       );
@@ -479,11 +497,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // One field per line, so big amounts (millions of dong) keep
+              // their full size instead of shrinking to fit half the width.
               Row(
                 children: [
-                  field(home),
-                  const SizedBox(width: 8),
-                  field(foreign),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        field(home),
+                        const SizedBox(height: 6),
+                        field(foreign),
+                      ],
+                    ),
+                  ),
                   if (padOpen)
                     IconButton(
                       tooltip: Strings.hidePad,
@@ -497,6 +523,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 NumberPad(
                   onDigit: _digit,
                   onBackspace: _backspace,
+                  onClear: () => setState(() => digits = ''),
                   onNext: () => setState(() => padOpen = false),
                   nextLabel: Strings.done,
                 ),
@@ -523,7 +550,6 @@ class _ListLayout {
 }
 
 class _RowTile extends StatelessWidget {
-                  onClear: () => setState(() => digits = ''),
   const _RowTile({
     required this.layout,
     required this.glintKey,

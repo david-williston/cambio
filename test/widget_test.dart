@@ -70,6 +70,8 @@ void main() {
   testWidgets('calculator converts live', (tester) async {
     reduceMotion(tester);
     await tester.pumpWidget(offlineApp());
+    await tester.tap(find.byTooltip('Calculator'));
+    await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.text('Tap to enter').first);
     await tester.pump();
     await tester.tap(pad('2'));
@@ -94,8 +96,10 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(find.textContaining('JPY 100.0'), findsOneWidget);
+    await tester.tap(find.byTooltip('Calculator'));
+    await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.text('Tap to enter').first);
     await tester.pump();
     await tester.tap(pad('2'));
@@ -107,14 +111,16 @@ void main() {
   testWidgets(r'picker switches to MXN and shows CA$ / MX$', (tester) async {
     reduceMotion(tester);
     await tester.pumpWidget(offlineApp());
-    await tester.pumpAndSettle();
+    await tester.pump();
     await tester.tap(find.byKey(const Key('code-foreign')));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
     for (final c in currencies.keys) {
       expect(find.byKey(Key('pick-$c')), findsOneWidget);
     }
+    await tester.ensureVisible(find.byKey(const Key('pick-MXN')));
+    await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.byKey(const Key('pick-MXN')));
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(find.text('MXN'), findsWidgets);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString(CurrencyChoice.homeKey), 'CAD');
@@ -124,17 +130,19 @@ void main() {
   testWidgets('picking the other side\'s currency swaps', (tester) async {
     reduceMotion(tester);
     await tester.pumpWidget(offlineApp());
-    await tester.pumpAndSettle();
+    await tester.pump();
     await tester.tap(find.byKey(const Key('code-home')));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.ensureVisible(find.byKey(const Key('pick-JPY')));
+    await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.byKey(const Key('pick-JPY')));
-    await tester.pumpAndSettle();
+    await tester.pump();
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString(CurrencyChoice.homeKey), 'JPY');
     expect(prefs.getString(CurrencyChoice.foreignKey), 'CAD');
     // The swap button swaps back, and is remembered too.
     await tester.tap(find.byTooltip('Swap currencies'));
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(prefs.getString(CurrencyChoice.homeKey), 'CAD');
     expect(prefs.getString(CurrencyChoice.foreignKey), 'JPY');
   });
@@ -184,9 +192,11 @@ void main() {
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await tester.pumpWidget(offlineApp());
-      await tester.pumpAndSettle();
+      await tester.pump();
       expect(find.text(pair.$2), findsWidgets);
       expect(tester.takeException(), isNull);
+      await tester.tap(find.byTooltip('Calculator'));
+      await tester.pump(const Duration(seconds: 1));
       await tester.tap(find.text('Tap to enter').first);
       await tester.pump();
       for (var i = 0; i < 12; i++) {
@@ -242,7 +252,7 @@ void main() {
         addTearDown(tester.view.reset);
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         await tester.pumpWidget(offlineApp());
-        await tester.pumpAndSettle();
+        await tester.pump();
         final sizes = <double>{};
         var checked = 0;
         for (var i = 0; i < 12; i++) {
@@ -281,15 +291,17 @@ void main() {
   testWidgets('row numbers carry their signs', (tester) async {
     reduceMotion(tester);
     await tester.pumpWidget(offlineApp());
-    await tester.pumpAndSettle();
+    await tester.pump();
     // CAD to JPY: plain symbols.
     expect(find.text(r'$1'), findsOneWidget);
     expect(find.text('¥100'), findsOneWidget);
     // CAD to COP: both are "$", so both sides are bare.
     await tester.tap(find.byKey(const Key('code-foreign')));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.ensureVisible(find.byKey(const Key('pick-COP')));
+    await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.byKey(const Key('pick-COP')));
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(find.textContaining(r'$'), findsNothing);
   });
 
@@ -298,13 +310,13 @@ void main() {
   ) async {
     reduceMotion(tester);
     await tester.pumpWidget(offlineApp());
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(find.byKey(const Key('ticker-static')), findsOneWidget);
     expect(find.byKey(const Key('tick-CAD')), findsNothing);
     expect(find.text('Approximate rates (offline)'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('tick-EUR')));
     await tester.tap(find.byKey(const Key('tick-EUR')));
-    await tester.pumpAndSettle();
+    await tester.pump();
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString(CurrencyChoice.foreignKey), 'EUR');
     expect(prefs.getString(CurrencyChoice.homeKey), 'CAD');
@@ -331,7 +343,7 @@ void main() {
     // Reduced motion: a static row, nothing moves.
     reduceMotion(tester);
     await tester.pumpWidget(offlineApp());
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(find.byKey(const Key('ticker-static')), findsOneWidget);
     expect(find.byKey(const Key('ticker-moving')), findsNothing);
   });
@@ -341,12 +353,33 @@ void main() {
   ) async {
     reduceMotion(tester);
     await tester.pumpWidget(offlineApp());
-    await tester.pumpAndSettle();
+    await tester.pump();
     await tester.dragUntilVisible(
       find.text('Cambio 0.1.0 (1)'),
       find.byType(ListView),
       const Offset(0, -400),
     );
     expect(find.text('Cambio 0.1.0 (1)'), findsOneWidget);
+  });
+
+  testWidgets('closed calculator shows only the round button', (tester) async {
+    reduceMotion(tester);
+    await tester.pumpWidget(offlineApp());
+    expect(find.text('Tap to enter'), findsNothing);
+    expect(find.byTooltip('Calculator'), findsOneWidget);
+    await tester.tap(find.byTooltip('Calculator'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Tap to enter'), findsNWidgets(2));
+    expect(find.byTooltip('Calculator'), findsNothing);
+    // The right-hand (foreign) box has focus: typing 1000 yen shows the
+    // dollars beside it.
+    await tester.tap(pad('1'));
+    await tester.tap(find.text('000'));
+    await tester.pump();
+    expect(find.text('1,000'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Tap to enter'), findsNothing);
   });
 }

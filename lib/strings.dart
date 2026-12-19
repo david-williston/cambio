@@ -7,6 +7,7 @@ class Strings {
   static const pickForeign = 'Travel currency';
   static const changeCurrency = 'Change currency';
   static const hidePad = 'Hide keypad';
+  static const openCalculator = 'Calculator';
   static const done = 'Done';
   static const enterAmount = 'Tap to enter';
 
