@@ -5,7 +5,11 @@ class Strings {
   static const appName = 'Cambio';
   static const siteUrl = 'https://david-williston.github.io/cambio/';
   static const openSite = 'open the Cambio website';
-  static const update = 'Update';
+  static const updateAvailable = 'Update available';
+  static const checkForUpdate = 'Check for an update';
+  static const checking = 'Checking…';
+  static const upToDate = 'Up to date';
+  static const checkFailed = "Can't check";
   static const swap = 'Swap currencies';
   static const swapsSides = 'swaps sides';
   static const pickHome = 'Your currency';

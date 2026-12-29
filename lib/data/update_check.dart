@@ -14,18 +14,18 @@ class UpdateCheck {
 
   final http.Client _client;
 
-  /// True when the website has a newer version than [current]. False when it
-  /// can't tell, such as offline.
-  Future<bool> isNewerThan(String current) async {
+  /// Whether the website has a newer version than [current]. Null when it can't
+  /// tell, such as offline.
+  Future<bool?> isNewerThan(String current) async {
     try {
       final res = await _client
           .get(endpoint)
           .timeout(const Duration(seconds: 8));
-      if (res.statusCode != 200) return false;
+      if (res.statusCode != 200) return null;
       final latest = (jsonDecode(res.body) as Map)['version'] as String;
       return compare(latest, current) > 0;
     } catch (_) {
-      return false;
+      return null;
     }
   }
 
@@ -38,4 +38,18 @@ class UpdateCheck {
     }
     return 0;
   }
+}
+
+/// What the button beside the name says.
+enum UpdateState {
+  /// The version number.
+  idle,
+  checking,
+
+  /// For a moment after a press.
+  upToDate,
+  failed,
+
+  /// Stays until the app is updated.
+  available,
 }

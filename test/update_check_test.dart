@@ -4,7 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
-  Future<bool> check(String current, http.Response answer) => UpdateCheck(
+  Future<bool?> check(String current, http.Response answer) => UpdateCheck(
     client: MockClient((request) async {
       expect(request.url, UpdateCheck.endpoint);
       return answer;
@@ -18,16 +18,13 @@ void main() {
     expect(await check('2.0.0', site), isFalse);
   });
 
-  test('no answer, or an odd one, is not an update', () async {
-    expect(await check('1.0.0', http.Response('', 404)), isFalse);
-    expect(await check('1.0.0', http.Response('<html>', 200)), isFalse);
-    expect(
-      await check('1.0.0', http.Response('{"version":"x"}', 200)),
-      isFalse,
-    );
+  test('no answer, or an odd one, leaves it unknown', () async {
+    expect(await check('1.0.0', http.Response('', 404)), isNull);
+    expect(await check('1.0.0', http.Response('<html>', 200)), isNull);
+    expect(await check('1.0.0', http.Response('{"version":"x"}', 200)), isNull);
     final offline = UpdateCheck(
       client: MockClient((_) async => throw http.ClientException('offline')),
     );
-    expect(await offline.isNewerThan('1.0.0'), isFalse);
+    expect(await offline.isNewerThan('1.0.0'), isNull);
   });
 }

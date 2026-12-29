@@ -951,9 +951,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the version shows by the name, or Update when there is one', (
-    tester,
-  ) async {
+  testWidgets('a press on the version checks for an update', (tester) async {
     reduceMotion(tester);
     const channel = MethodChannel('plugins.flutter.io/url_launcher');
     final opened = <Object?>[];
@@ -966,27 +964,72 @@ void main() {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final number = find.byKey(const Key('brand-version'));
+    final button = find.byKey(const Key('brand-version'));
     final update = find.byKey(const Key('update'));
+    String label() => tester
+        .widget<Text>(find.descendant(of: button, matching: find.byType(Text)))
+        .data!;
 
-    // This app is 0.1.0. Offline, or up to date: just the number.
-    for (final site in [null, '0.1.0']) {
-      await tester.pumpWidget(offlineApp(siteVersion: site));
+    // This app is 0.1.0. The website answers with [site], or not at all.
+    String? site;
+    var asked = 0;
+    await tester.pumpWidget(
+      CambioApp(
+        repository: RateRepository(
+          client: MockClient((_) async => throw http.ClientException('')),
+        ),
+        updates: UpdateCheck(
+          client: MockClient((_) async {
+            asked++;
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+            if (site == null) throw http.ClientException('offline');
+            return http.Response('{"version":"$site"}', 200);
+          }),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    // The check at launch says nothing unless there is an update.
+    expect((asked, label()), (1, '0.1.0'));
+
+    for (final (answer, says) in [
+      (null, "Can't check"),
+      ('0.1.0', 'Up to date'),
+    ]) {
+      site = answer;
+      await tester.tap(button);
       await tester.pump();
+      expect(label(), 'Checking…');
+      await tester.pump(const Duration(milliseconds: 200));
       await tester.pump();
-      expect(tester.widget<Text>(number).data, '0.1.0');
-      expect(update, findsNothing);
-      await tester.pumpWidget(const SizedBox());
+      expect(label(), says);
+      await tester.pump(const Duration(seconds: 4));
+      expect(label(), '0.1.0');
     }
+    expect(opened, isEmpty);
 
-    await tester.pumpWidget(offlineApp(siteVersion: '0.2.0'));
+    site = '0.2.0';
+    await tester.tap(button);
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
     await tester.pump();
-    expect(number, findsNothing);
+    expect(find.text('Update available'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
     await tester.tap(update);
     await tester.pump();
     expect(opened, ['https://david-williston.github.io/cambio/']);
+    expect(asked, 4);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an update found at launch shows by itself', (tester) async {
+    reduceMotion(tester);
+    await tester.pumpWidget(offlineApp(siteVersion: '0.2.0'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('update')), findsOneWidget);
+    expect(find.byKey(const Key('brand-version')), findsNothing);
   });
 
   testWidgets("a tap on the name opens Cambio's website", (tester) async {
@@ -1006,7 +1049,7 @@ void main() {
     await tester.pump();
     expect(opened, ['https://david-williston.github.io/cambio/']);
     // Beside it nothing happens, so a near miss doesn't leave the app.
-    await tester.tapAt(tester.getTopLeft(brand) + const Offset(20, 28));
+    await tester.tapAt(tester.getCenter(brand) + const Offset(40, 0));
     await tester.pump();
     expect(opened, hasLength(1));
   });
@@ -1024,20 +1067,23 @@ void main() {
     final name = find.descendant(of: brand, matching: find.text('Cambio'));
     expect(name, findsOneWidget);
     expect(tester.getTopLeft(brand), Offset.zero);
-    // Centred, and as big as the currency codes.
-    final logo = find.descendant(of: brand, matching: find.byType(Image));
-    expect(
-      (tester.getTopLeft(logo).dx + tester.getTopRight(name).dx) / 2,
-      moreOrLessEquals(180, epsilon: 1),
-    );
+    // Over the left currency, and bigger than it; the version is over the right.
     final code = find.descendant(
       of: find.byKey(const Key('code-home')),
       matching: find.byType(Text),
     );
+    final logo = find.descendant(of: brand, matching: find.byType(Image));
+    expect(
+      tester.getTopLeft(logo).dx,
+      moreOrLessEquals(tester.getTopLeft(code).dx, epsilon: 1),
+    );
     expect(
       tester.widget<Text>(name).style!.fontSize,
-      tester.widget<Text>(code.first).style!.fontSize,
+      greaterThan(tester.widget<Text>(code).style!.fontSize!),
     );
+    final version = tester.getRect(find.byKey(const Key('brand-version')));
+    expect(version.right, moreOrLessEquals(340, epsilon: 1));
+    expect(version.left - tester.getTopRight(name).dx, greaterThan(40));
     expect(
       tester.getBottomLeft(brand).dy,
       lessThanOrEqualTo(tester.getTopLeft(find.byType(RateTicker)).dy),

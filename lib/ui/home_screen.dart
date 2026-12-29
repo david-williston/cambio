@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 
@@ -72,18 +73,48 @@ class _HomeScreenState extends State<HomeScreen>
     _checkVersion();
   }
 
-  /// This app's version, and whether the website has a newer one.
+  /// This app's version, and what is known about a newer one.
   String _version = '';
-  bool _outdated = false;
+  UpdateState _update = UpdateState.idle;
+  DateTime? _checked;
+  Timer? _checkNote;
 
   Future<void> _checkVersion() async {
     final version = (await PackageInfo.fromPlatform()).version;
     if (!mounted) return;
     setState(() => _version = version);
-    // In a browser the page is always the newest one.
-    if (kIsWeb) return;
-    final outdated = await widget.updates.isNewerThan(version);
-    if (mounted && outdated) setState(() => _outdated = true);
+    // In a browser, opening the page already gets the newest one.
+    if (!kIsWeb) await _checkForUpdate();
+  }
+
+  /// Quietly on launch and once a day after that, or with [asked] by a press on
+  /// the version, which always gets an answer.
+  Future<void> _checkForUpdate({bool asked = false}) async {
+    if (_version.isEmpty || _update == UpdateState.checking) return;
+    _checkNote?.cancel();
+    if (asked) setState(() => _update = UpdateState.checking);
+    final newer = await widget.updates.isNewerThan(_version);
+    if (!mounted) return;
+    if (newer != null) _checked = DateTime.now();
+    if (newer ?? false) {
+      setState(() => _update = UpdateState.available);
+    } else if (asked) {
+      setState(
+        () =>
+            _update = newer == null ? UpdateState.failed : UpdateState.upToDate,
+      );
+      _checkNote = Timer(const Duration(seconds: 3), () {
+        if (mounted) setState(() => _update = UpdateState.idle);
+      });
+    }
+  }
+
+  void _checkDaily() {
+    if (kIsWeb || _update == UpdateState.available) return;
+    final last = _checked;
+    if (last == null || !DateUtils.isSameDay(last, DateTime.now())) {
+      _checkForUpdate();
+    }
   }
 
   Future<void> _loadChoice() async {
@@ -108,6 +139,7 @@ class _HomeScreenState extends State<HomeScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _rates.removeListener(_onRates);
+    _checkNote?.cancel();
     _swapMotion.dispose();
     _scroll.dispose();
     _leaving?.scroll.dispose();
@@ -120,7 +152,10 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _rates.refresh();
+    if (state == AppLifecycleState.resumed) {
+      _rates.refresh();
+      _checkDaily();
+    }
   }
 
   /// Whether rows show their exact amount, and the rows tapped to differ from
@@ -644,7 +679,11 @@ class _HomeScreenState extends State<HomeScreen>
           builder: (_, t, _) => Column(
             children: [
               // Always there, the calculator included, so the name sticks.
-              _Brand(version: _version, outdated: _outdated),
+              _Brand(
+                version: _version,
+                update: _update,
+                onCheck: () => _checkForUpdate(asked: true),
+              ),
               ClipRect(
                 child: Align(
                   alignment: Alignment.bottomCenter,
@@ -1463,16 +1502,27 @@ class _VersionLabel extends StatelessWidget {
   }
 }
 
-/// The logo and the name, centred and as big as the currency codes, with the
-/// version beside them, or an Update button when the website has a newer one. A
-/// tap opens Cambio's website.
+/// The logo and the name over the left currency, and the version on its own over
+/// the right one, on a button that checks for a newer one. A tap on the
+/// name, or on "Update available", opens Cambio's website.
 class _Brand extends StatelessWidget {
-  const _Brand({required this.version, required this.outdated});
+  const _Brand({
+    required this.version,
+    required this.update,
+    required this.onCheck,
+  });
 
   final String version;
-  final bool outdated;
+  final UpdateState update;
+  final VoidCallback onCheck;
 
-  static const _height = 56.0;
+  static const _height = 64.0;
+
+  /// In line with the codes below.
+  static const _edge = 20.0;
+
+  /// Around the name, inside its tap area.
+  static const _inset = 8.0;
 
   static void _openSite() => launchUrl(
     Uri.parse(Strings.siteUrl),
@@ -1485,8 +1535,7 @@ class _Brand extends StatelessWidget {
     height: _height,
     child: Row(
       children: [
-        // As wide as the other side, so the name stays centred.
-        const Spacer(),
+        const SizedBox(width: _edge - _inset),
         Semantics(
           link: true,
           header: true,
@@ -1495,16 +1544,19 @@ class _Brand extends StatelessWidget {
             borderRadius: BorderRadius.circular(14),
             onTap: _openSite,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(
+                horizontal: _inset,
+                vertical: 4,
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(11),
                     child: Image.asset(
                       'assets/brand/cambio-icon.png',
-                      width: 40,
-                      height: 40,
+                      width: 44,
+                      height: 44,
                       filterQuality: FilterQuality.medium,
                       excludeFromSemantics: true,
                     ),
@@ -1514,7 +1566,7 @@ class _Brand extends StatelessWidget {
                     Strings.appName,
                     textScaler: MediaQuery.textScalerOf(context)
                         .clamp(maxScaleFactor: 1.2),
-                    style: _HomeScreenState._head,
+                    style: _HomeScreenState._head.copyWith(fontSize: 34),
                   ),
                 ],
               ),
@@ -1523,12 +1575,12 @@ class _Brand extends StatelessWidget {
         ),
         Expanded(
           child: Align(
-            alignment: Alignment.centerLeft,
+            alignment: Alignment.centerRight,
             child: Padding(
-              padding: const EdgeInsets.only(right: 8),
+              padding: const EdgeInsets.only(right: _edge),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: outdated ? _update(context) : _number(context),
+                child: version.isEmpty ? null : _button(context),
               ),
             ),
           ),
@@ -1537,28 +1589,52 @@ class _Brand extends StatelessWidget {
     ),
   );
 
-  Widget _number(BuildContext context) => Text(
-    version,
-    key: const Key('brand-version'),
-    style: TextStyle(
-      fontSize: 14,
-      fontWeight: FontWeight.w700,
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
-    ),
-  );
-
-  Widget _update(BuildContext context) => FilledButton(
-    key: const Key('update'),
-    onPressed: _openSite,
-    style: FilledButton.styleFrom(
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      minimumSize: const Size(0, 36),
-      textStyle: const TextStyle(
-        fontFamily: 'Nunito',
-        fontSize: 15,
-        fontWeight: FontWeight.w800,
+  Widget _button(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final available = update == UpdateState.available;
+    final text = switch (update) {
+      UpdateState.idle => version,
+      UpdateState.checking => Strings.checking,
+      UpdateState.upToDate => Strings.upToDate,
+      UpdateState.failed => Strings.checkFailed,
+      UpdateState.available => Strings.updateAvailable,
+    };
+    return Semantics(
+      liveRegion: update != UpdateState.idle,
+      child: OutlinedButton(
+        key: Key(available ? 'update' : 'brand-version'),
+        onPressed: switch (update) {
+          UpdateState.available => _openSite,
+          // Still a button to the eye; a second press changes nothing.
+          UpdateState.checking => () {},
+          _ => onCheck,
+        },
+        style: OutlinedButton.styleFrom(
+          foregroundColor: available
+              ? scheme.onPrimary
+              : scheme.onSurfaceVariant,
+          backgroundColor: available ? scheme.primary : null,
+          side: BorderSide(
+            color: available ? scheme.primary : scheme.outlineVariant,
+          ),
+          padding: EdgeInsets.symmetric(horizontal: available ? 14 : 11),
+          minimumSize: Size(0, available ? 40 : 32),
+          textStyle: TextStyle(
+            fontFamily: 'Nunito',
+            fontSize: 14,
+            height: 1.1,
+            fontWeight: available ? FontWeight.w800 : FontWeight.w700,
+          ),
+        ),
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          semanticsLabel: switch (update) {
+            UpdateState.idle => '$version. ${Strings.checkForUpdate}',
+            _ => null,
+          },
+        ),
       ),
-    ),
-    child: const Text(Strings.update),
-  );
+    );
+  }
 }
