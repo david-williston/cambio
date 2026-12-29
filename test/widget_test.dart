@@ -876,6 +876,28 @@ void main() {
     expect(notes, {'CAD', 'MXN'});
   });
 
+  testWidgets("a tap on the name opens Cambio's website", (tester) async {
+    reduceMotion(tester);
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    final opened = <Object?>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'launch') opened.add((call.arguments as Map)['url']);
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await tester.pumpWidget(offlineApp());
+    await tester.pump();
+    final brand = find.byKey(const Key('brand'));
+    await tester.tap(find.descendant(of: brand, matching: find.text('Cambio')));
+    await tester.pump();
+    expect(opened, ['https://david-williston.github.io/cambio/']);
+    // Beside it nothing happens, so a near miss doesn't leave the app.
+    await tester.tapAt(tester.getTopLeft(brand) + const Offset(20, 28));
+    await tester.pump();
+    expect(opened, hasLength(1));
+  });
+
   testWidgets('the name is at the very top, calculator open or not', (
     tester,
   ) async {

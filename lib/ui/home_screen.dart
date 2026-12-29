@@ -1418,7 +1418,8 @@ class _VersionLabel extends StatelessWidget {
   }
 }
 
-/// The logo and the name, centred and as big as the currency codes.
+/// The logo and the name, centred and as big as the currency codes. A tap opens
+/// Cambio's website.
 class _Brand extends StatelessWidget {
   const _Brand();
 
@@ -1428,32 +1429,43 @@ class _Brand extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
     key: const Key('brand'),
     height: _height,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: Image.asset(
-              'assets/brand/cambio-icon.png',
-              width: 40,
-              height: 40,
-              filterQuality: FilterQuality.medium,
-              excludeFromSemantics: true,
+    child: Center(
+      child: Semantics(
+        link: true,
+        header: true,
+        onTapHint: Strings.openSite,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => launchUrl(
+            Uri.parse(Strings.siteUrl),
+            mode: LaunchMode.externalApplication,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.asset(
+                    'assets/brand/cambio-icon.png',
+                    width: 40,
+                    height: 40,
+                    filterQuality: FilterQuality.medium,
+                    excludeFromSemantics: true,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  Strings.appName,
+                  textScaler: MediaQuery.textScalerOf(context)
+                      .clamp(maxScaleFactor: 1.2),
+                  style: _HomeScreenState._head,
+                ),
+              ],
             ),
           ),
-          const SizedBox(width: 12),
-          Semantics(
-            header: true,
-            child: Text(
-              Strings.appName,
-              textScaler: MediaQuery.textScalerOf(context)
-                  .clamp(maxScaleFactor: 1.2),
-              style: _HomeScreenState._head,
-            ),
-          ),
-        ],
+        ),
       ),
     ),
   );
