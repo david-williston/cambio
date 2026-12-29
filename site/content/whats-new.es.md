@@ -3,6 +3,14 @@ title: "Novedades"
 description: "Qué cambió en cada versión de Cambio."
 ---
 
+## 1.1.0 (29 de diciembre de 2026)
+
+- **Entérate cuando haya una actualización.** El número de versión ahora está junto al nombre. Cuando sale una más nueva, se convierte en un botón Update que te trae a este sitio.
+- **Las monedas se despliegan hacia abajo.** Toca una moneda y la lista se abre justo debajo.
+- **Toca el nombre** en la parte de arriba de la app para visitar este sitio.
+
+[Úsalo en tu navegador](https://david-williston.github.io/cambio/app/) · [Descargar el APK](https://github.com/david-williston/cambio/releases/download/v1.1.0/cambio-1.1.0.apk) · [Página de la versión](https://github.com/david-williston/cambio/releases/tag/v1.1.0)
+
 ## 1.0.0 (29 de diciembre de 2026)
 
 Cambio deja atrás su fase inicial: esta es la versión 1.
