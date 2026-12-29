@@ -10,6 +10,7 @@ class NumberPad extends StatelessWidget {
     super.key,
     required this.onDigit,
     required this.onOperator,
+    required this.exact,
     required this.onEquals,
     required this.onBackspace,
     required this.onClear,
@@ -19,7 +20,12 @@ class NumberPad extends StatelessWidget {
 
   /// Called with one of "+−×÷".
   final ValueChanged<String> onOperator;
-  final VoidCallback onEquals;
+
+  /// Which of "=" (true) and "≈" the answers follow now: that key stands out.
+  final bool exact;
+
+  /// Called with true for "=", false for "≈".
+  final ValueChanged<bool> onEquals;
   final VoidCallback onBackspace;
 
   /// The C key, and a long press on the back key.
@@ -61,15 +67,41 @@ class NumberPad extends StatelessWidget {
     );
   }
 
-  static Widget _label(String text, {double size = 28, String? spoken}) =>
-      FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(
-          text,
-          semanticsLabel: spoken,
-          style: TextStyle(fontSize: size, fontWeight: FontWeight.w600),
+  static Widget _label(
+    String text, {
+    double size = 28,
+    String? spoken,
+    FontWeight weight = FontWeight.w600,
+    Color? color,
+  }) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Text(
+      text,
+      semanticsLabel: spoken,
+      style: TextStyle(fontSize: size, fontWeight: weight, color: color),
+    ),
+  );
+
+  /// "=" for the exact answer or "≈" for a round one.
+  Widget _answer(BuildContext context, {required bool exact}) {
+    final scheme = Theme.of(context).colorScheme;
+    final chosen = exact == this.exact;
+    return _key(
+      context,
+      Semantics(
+        selected: chosen,
+        child: _label(
+          exact ? '=' : '≈',
+          size: 36,
+          weight: FontWeight.w900,
+          spoken: exact ? Strings.equals : Strings.roughly,
+          color: chosen ? scheme.onPrimary : null,
         ),
-      );
+      ),
+      () => onEquals(exact),
+      color: chosen ? scheme.primary : scheme.primaryContainer,
+    );
+  }
 
   Widget _digit(BuildContext context, int d) =>
       _key(context, _label('$d'), () => onDigit(d));
@@ -120,7 +152,7 @@ class NumberPad extends StatelessWidget {
           _operator(context, '×', Strings.times),
           _operator(context, '÷', Strings.divide),
         ]),
-        // "=" is one tall key beside these two rows.
+        // "=" over "≈": the exact answer or a round one.
         _block(
           [
             _row([
@@ -130,14 +162,7 @@ class NumberPad extends StatelessWidget {
               for (final d in const [4, 5, 6]) _digit(context, d),
             ]),
           ],
-          [
-            _key(
-              context,
-              _label('=', size: 32, spoken: Strings.equals),
-              onEquals,
-              color: scheme.primaryContainer,
-            ),
-          ],
+          [_answer(context, exact: true), _answer(context, exact: false)],
         ),
         // Back sits beside 000, where the thumb is after a zero too many. C is
         // tinted, so it is not mistaken for it.

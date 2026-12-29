@@ -43,6 +43,9 @@ class _HomeScreenState extends State<HomeScreen>
   /// Calculator: which currency the typed sum is in, and the sum.
   bool activeHome = true;
   Sum sum = Sum.empty;
+
+  /// Whether the calculator answers to the cent ("=") or rounded ("≈").
+  bool _padExact = false;
   bool padOpen = false;
 
   /// How long the calculator takes to float up while the list fades away.
@@ -265,18 +268,31 @@ class _HomeScreenState extends State<HomeScreen>
   /// converted, so switching feels natural.
   void _activate({required bool toHome}) {
     if (activeHome == toHome) return;
-    final v = sum.value;
     final from = active;
+    final total = sum.total;
     activeHome = toHome;
-    sum = v == null
-        ? Sum.empty
-        : Sum.of(
-            convertWhole(
-              v,
-              _rateFor(from, active),
-            ).clamp(-Sum.maxValue, Sum.maxValue),
-          );
+    final rate = _rateFor(from, active);
+    if (total == null) {
+      sum = Sum.empty;
+    } else if (_padExact) {
+      sum = Sum.exactly(
+        (total * rate).clamp(-Sum.maxValue, Sum.maxValue).toDouble(),
+        decimals: _activeCurrency.decimals,
+      );
+    } else {
+      sum = Sum.of(
+        convertWhole(total.round(), rate).clamp(-Sum.maxValue, Sum.maxValue),
+      );
+    }
   }
+
+  CurrencyInfo get _activeCurrency => activeHome ? home : foreign;
+
+  /// The "=" and "≈" keys: finish the sum, and answer that way from now on.
+  void _solve({required bool exact}) => setState(() {
+    _padExact = exact;
+    sum = sum.solve(decimals: exact ? _activeCurrency.decimals : 0);
+  });
 
   void _closePad() => setState(() => padOpen = false);
 
@@ -288,8 +304,8 @@ class _HomeScreenState extends State<HomeScreen>
     '/': '÷',
   };
 
-  /// A real keyboard types on the open calculator: digits, + - * /, Enter or
-  /// "=", Backspace, Delete to clear and Escape to close.
+  /// A real keyboard types on the open calculator: digits, + - * /, Enter,
+  /// "=" or "~" (for "≈"), Backspace, Delete to clear and Escape to close.
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
     final keyboard = HardwareKeyboard.instance;
     if (!padOpen ||
@@ -309,10 +325,13 @@ class _HomeScreenState extends State<HomeScreen>
       setState(() => sum = sum.digit(digit));
     } else if (op != null) {
       setState(() => sum = sum.withOperator(op));
-    } else if (typed == '=' ||
-        key == LogicalKeyboardKey.enter ||
+    } else if (typed == '=') {
+      _solve(exact: true);
+    } else if (typed == '~') {
+      _solve(exact: false);
+    } else if (key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter) {
-      setState(() => sum = sum.solve());
+      _solve(exact: _padExact);
     } else if (key == LogicalKeyboardKey.backspace) {
       setState(() => sum = sum.backspace());
     } else if (key == LogicalKeyboardKey.delete) {
@@ -739,7 +758,15 @@ class _HomeScreenState extends State<HomeScreen>
   /// Fills the screen below the app bar: two amount boxes, then the keys.
   Widget _calculator(NumberFormat fmt) {
     final scheme = Theme.of(context).colorScheme;
-    final total = sum.value;
+    final total = sum.total;
+
+    /// To the cent with "=", whole with "≈".
+    String answer(double v, CurrencyInfo c) => _padExact
+        ? NumberFormat.decimalPatternDigits(
+            locale: fmt.locale,
+            decimalDigits: c.decimals,
+          ).format(v)
+        : fmt.format(v.round());
 
     Widget field(CurrencyInfo c) {
       final isActive = active == c.code;
@@ -751,7 +778,11 @@ class _HomeScreenState extends State<HomeScreen>
       } else if (total == null) {
         text = Strings.tooBig;
       } else {
-        text = fmt.format(convertWhole(total, _rateFor(active, c.code)));
+        text = answer(
+          (_padExact ? total : total.roundToDouble()) *
+              _rateFor(active, c.code),
+          c,
+        );
       }
       final small = TextStyle(
         fontSize: 16,
@@ -787,7 +818,8 @@ class _HomeScreenState extends State<HomeScreen>
                       child: Text(
                         total == null
                             ? Strings.tooBig
-                            : '= ${fmt.format(total)}',
+                            : '${_padExact || total == total.round() ? '=' : '≈'} '
+                                  '${total == total.round() ? fmt.format(total) : answer(total, c)}',
                         key: const Key('sum-total'),
                         textAlign: TextAlign.right,
                         maxLines: 1,
@@ -813,13 +845,34 @@ class _HomeScreenState extends State<HomeScreen>
                             ),
                           ),
                         )
-                      : Text(
-                          text,
-                          maxLines: 1,
-                          style: TextStyle(
-                            fontSize: _calculatorSize,
-                            fontWeight: FontWeight.w800,
-                          ),
+                      : Row(
+                          children: [
+                            // The answer says whether it is exact.
+                            if (!isActive && total != null)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 10),
+                                child: Text(
+                                  _padExact ? '=' : '≈',
+                                  key: const Key('answer-sign'),
+                                  semanticsLabel: _padExact
+                                      ? Strings.equals
+                                      : Strings.roughly,
+                                  style: TextStyle(
+                                    fontSize: _calculatorSize,
+                                    fontWeight: FontWeight.w900,
+                                    color: scheme.primary,
+                                  ),
+                                ),
+                              ),
+                            Text(
+                              text,
+                              maxLines: 1,
+                              style: const TextStyle(
+                                fontSize: _calculatorSize,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
                         ),
                 ),
               ),
@@ -856,7 +909,8 @@ class _HomeScreenState extends State<HomeScreen>
                       onDigit: (d) => setState(() => sum = sum.digit(d)),
                       onOperator: (op) =>
                           setState(() => sum = sum.withOperator(op)),
-                      onEquals: () => setState(() => sum = sum.solve()),
+                      exact: _padExact,
+                      onEquals: (exact) => _solve(exact: exact),
                       onBackspace: () => setState(() => sum = sum.backspace()),
                       onClear: () => setState(() => sum = Sum.empty),
                     ),

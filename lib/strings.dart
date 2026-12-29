@@ -19,6 +19,7 @@ class Strings {
   static const times = 'times';
   static const divide = 'divided by';
   static const equals = 'equals';
+  static const roughly = 'approximately equals';
 
   static const adMaker = 'From the maker of Cambio';
   static const adName = 'straycats.love';

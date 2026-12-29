@@ -16,7 +16,8 @@ void main() {
             onBackspace: () => backs++,
             onClear: () => clears++,
             onOperator: (_) {},
-            onEquals: () {},
+            exact: false,
+            onEquals: (_) {},
           ),
         ),
       ),
@@ -38,7 +39,8 @@ void main() {
             onBackspace: () {},
             onClear: () {},
             onOperator: (_) {},
-            onEquals: () {},
+            exact: false,
+            onEquals: (_) {},
           ),
         ),
       ),
@@ -59,23 +61,25 @@ void main() {
             onBackspace: () {},
             onClear: () => keys.add('C'),
             onOperator: keys.add,
-            onEquals: () => keys.add('='),
+            exact: false,
+            onEquals: (exact) => keys.add(exact ? '=' : '≈'),
           ),
         ),
       ),
     );
-    // Back is right of 000, with C above it and "=" above that.
+    // Back is right of 000, with C above it, then "≈", then "=".
     Offset at(Finder f) => tester.getCenter(f);
     final back = at(find.byIcon(Icons.backspace_outlined));
     expect(back.dy, moreOrLessEquals(at(find.text('000')).dy, epsilon: 1));
     expect(back.dx, greaterThan(at(find.text('000')).dx));
     expect(at(find.text('C')).dy, moreOrLessEquals(at(find.text('3')).dy));
-    expect(at(find.text('=')).dy, lessThan(at(find.text('C')).dy));
+    expect(at(find.text('≈')).dy, moreOrLessEquals(at(find.text('4')).dy));
+    expect(at(find.text('=')).dy, moreOrLessEquals(at(find.text('7')).dy));
     expect(at(find.text('÷')).dy, at(find.text('+')).dy);
 
-    for (final k in ['7', '÷', '×', '−', '+', '=', 'C']) {
+    for (final k in ['7', '÷', '×', '−', '+', '=', '≈', 'C']) {
       await tester.tap(find.text(k));
     }
-    expect(keys, ['7', '÷', '×', '−', '+', '=', 'C']);
+    expect(keys, ['7', '÷', '×', '−', '+', '=', '≈', 'C']);
   });
 }

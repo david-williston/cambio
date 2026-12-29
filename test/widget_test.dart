@@ -729,7 +729,60 @@ void main() {
     await tester.tap(find.byKey(const Key('amount-foreign')));
     await tester.pump();
     expect(amount('foreign'), '2,200');
-    expect(amount('home'), '20');
+    expect(amount('home'), '20.00');
+  });
+
+  testWidgets('"=" answers to the cent and "≈" rounds', (tester) async {
+    reduceMotion(tester);
+    SharedPreferences.setMockInitialValues({
+      CurrencyChoice.homeKey: 'CAD',
+      CurrencyChoice.foreignKey: 'JPY',
+    });
+    await tester.pumpWidget(offlineApp());
+    await tester.tap(find.byTooltip('Calculator'));
+    await tester.pumpAndSettle();
+    String sign() =>
+        tester.widget<Text>(find.byKey(const Key('answer-sign'))).data!;
+    String amount(String side) => tester
+        .widgetList<Text>(
+          find.descendant(
+            of: find.byKey(Key('amount-$side')),
+            matching: find.byType(Text),
+          ),
+        )
+        .last
+        .data!;
+    Future<void> press(String k) async {
+      await tester.tap(pad(k));
+      await tester.pump();
+    }
+
+    expect(find.byKey(const Key('answer-sign')), findsNothing);
+    await press('3');
+    await press('000');
+    // Rounded to begin with: 3,000 yen at 110 to the dollar.
+    expect((sign(), amount('home')), ('≈', '27'));
+    await press('=');
+    expect((sign(), amount('home')), ('=', '27.27'));
+    expect(amount('foreign'), '3,000');
+    // The exact amount carries across and back without losing anything.
+    await tester.tap(find.byKey(const Key('amount-home')));
+    await tester.pump();
+    expect((amount('home'), amount('foreign')), ('27.27', '3,000'));
+    await press('≈');
+    expect((sign(), amount('home')), ('≈', '27'));
+
+    // A sum follows the same two keys.
+    await press('C');
+    for (final k in ['1', '0', '÷', '4']) {
+      await press(k);
+    }
+    expect(find.text('≈ 3'), findsOneWidget);
+    await press('=');
+    expect((amount('home'), amount('foreign')), ('2.50', '275'));
+    await press('≈');
+    expect((amount('home'), amount('foreign')), ('3', '330'));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('back closes the calculator first; the list keeps its place', (

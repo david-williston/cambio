@@ -80,4 +80,28 @@ void main() {
     expect(type('1250+').format(fmt), '1,250 +');
     expect(Sum.empty.format(fmt), '');
   });
+
+  test('"=" keeps the cents, "≈" rounds, and each can redo the other', () {
+    const sum = Sum('10÷4');
+    final exact = sum.solve(decimals: 2);
+    expect(exact.text, '2.50');
+    expect(exact.solve().text, '3');
+    expect(exact.solve().solve(decimals: 2).text, '2.50');
+    expect(exact.digit(7).text, '7');
+    // Whole answers stay plain, and a yen has no cents.
+    expect(const Sum('10+5').solve(decimals: 2).text, '15');
+    expect(const Sum('10÷3').solve(decimals: 0).text, '3');
+    // The point goes with its last digit.
+    expect(exact.backspace().backspace().text, '2');
+    expect(exact.backspace().digit(5).digit(5).text, '2.55');
+    expect(exact.withOperator('+').digit(1).total, 3.5);
+    expect(exact.format(NumberFormat('#,##0', 'en')), '2.50');
+  });
+
+  test('an exact amount carried across keeps its full value', () {
+    final s = Sum.exactly(26.4735, decimals: 2);
+    expect(s.text, '26.47');
+    expect(s.total, 26.4735);
+    expect(s.solve().text, '26');
+  });
 }
