@@ -3,6 +3,18 @@ title: "What's new"
 description: "What changed in each release of Cambio."
 ---
 
+## 1.0.0 (29 December 2026)
+
+Cambio is out of its early days: this is version 1.
+
+- **Use it in your browser.** Cambio now also runs on the web, on a phone or a computer, with nothing to install. On a computer, the calculator takes your keyboard.
+- **A side for each currency.** Prices and banknotes line up under their own currency code, with a big = or ≈ between them. Each note has its value written on it. Swap the currencies and both sides glide across.
+- **Tap for the exact amount.** Tap any ≈ row to see it to the cent, and tap again to go back. Hold a row to switch the whole list.
+- **Full-screen calculator.** It now adds, subtracts, multiplies and divides. Press ≈ for a round answer or = for the exact one.
+- **Your currencies first.** The last four you used are at the top of the currency list. The rate ticker, now above the prices, shows just those.
+
+[Use it in your browser](https://david-williston.github.io/cambio/app/) · [Download the APK](https://github.com/david-williston/cambio/releases/download/v1.0.0/cambio-1.0.0.apk) · [Release page](https://github.com/david-williston/cambio/releases/tag/v1.0.0)
+
 ## 0.3.0 (19 December 2026)
 
 - **Vietnamese dong (₫).** Vietnam is the 10th currency, with pictures of all six polymer notes (10,000 to 500,000).

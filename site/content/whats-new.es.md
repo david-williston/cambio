@@ -3,6 +3,18 @@ title: "Novedades"
 description: "Qué cambió en cada versión de Cambio."
 ---
 
+## 1.0.0 (29 de diciembre de 2026)
+
+Cambio deja atrás su fase inicial: esta es la versión 1.
+
+- **Úsalo en tu navegador.** Cambio ahora también funciona en la web, en el teléfono o en la computadora, sin instalar nada. En la computadora, la calculadora acepta tu teclado.
+- **Un lado para cada moneda.** Los precios y los billetes se alinean bajo el código de su moneda, con un gran = o ≈ en medio. Cada billete lleva escrito su valor. Al intercambiar las monedas, los dos lados se deslizan hasta su nuevo lugar.
+- **Toca para ver el monto exacto.** Toca una fila con ≈ para verla con centavos, y toca otra vez para volver. Mantén pulsada una fila para cambiar toda la lista.
+- **Calculadora a pantalla completa.** Ahora suma, resta, multiplica y divide. Pulsa ≈ para una respuesta redonda o = para la exacta.
+- **Tus monedas primero.** Las últimas cuatro que usaste están al principio de la lista de monedas. El indicador de tasas, ahora encima de los precios, muestra solo esas.
+
+[Úsalo en tu navegador](https://david-williston.github.io/cambio/app/) · [Descargar el APK](https://github.com/david-williston/cambio/releases/download/v1.0.0/cambio-1.0.0.apk) · [Página de la versión](https://github.com/david-williston/cambio/releases/tag/v1.0.0)
+
 ## 0.3.0 (19 de diciembre de 2026)
 
 - **Dong vietnamita (₫).** Vietnam es la décima moneda, con imágenes de los seis billetes de polímero (de 10.000 a 500.000).
