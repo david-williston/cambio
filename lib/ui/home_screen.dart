@@ -102,9 +102,14 @@ class _HomeScreenState extends State<HomeScreen>
     if (state == AppLifecycleState.resumed) _rates.refresh();
   }
 
-  /// The rows showing their exact amount. Each is known by its pair and its
-  /// source value, so it stays exact through a swap or a new rate.
-  final _exactRows = <Object>{};
+  /// Whether rows show their exact amount, and the rows tapped to differ from
+  /// that. Each is known by its pair and its source value, so it stays as it is
+  /// through a swap or a new rate.
+  bool _allExact = false;
+  final _tapped = <Object>{};
+
+  bool _showsExact(PriceRow r, CurrencyInfo home, CurrencyInfo foreign) =>
+      _allExact != _tapped.contains(_rowId(r, home, foreign));
 
   Object _rowId(PriceRow r, CurrencyInfo home, CurrencyInfo foreign) {
     final (c, other) = r.exactSide == ExactSide.home
@@ -116,8 +121,19 @@ class _HomeScreenState extends State<HomeScreen>
   /// A tap on a "≈" row shows its exact amount until the next tap.
   void _toggleExact(PriceRow row) => setState(() {
     final id = _rowId(row, home, foreign);
-    if (!_exactRows.remove(id)) _exactRows.add(id);
+    if (!_tapped.remove(id)) _tapped.add(id);
   });
+
+  /// A long press on any row turns the whole list exact, or back to rounded:
+  /// the opposite of what that row shows.
+  void _toggleAllExact(PriceRow row) {
+    HapticFeedback.mediumImpact();
+    setState(() {
+      // A row that is exact by nature goes by the rest of the list.
+      _allExact = row.isExact ? !_allExact : !_showsExact(row, home, foreign);
+      _tapped.clear();
+    });
+  }
 
   double _swapTurns = 0;
 
@@ -518,14 +534,16 @@ class _HomeScreenState extends State<HomeScreen>
           );
         }
         final row = rows[i < early ? i : (i <= mid ? i - 1 : i - 2)];
-        final exact = _exactRows.contains(_rowId(row, home, foreign));
         return _RowTile(
           // New after a swap, so its numbers glide and don't also fade.
           key: ValueKey((_swaps, i)),
           size: size,
           cross: cross,
-          exactRate: exact ? rate : null,
+          exactRate: !row.isExact && _showsExact(row, home, foreign)
+              ? rate
+              : null,
           onTap: row.isExact ? null : () => _toggleExact(row),
+          onLongPress: () => _toggleAllExact(row),
           glintKey: glintKey,
           row: row,
           home: home,
@@ -632,7 +650,16 @@ class _HomeScreenState extends State<HomeScreen>
     // context sits above the Scaffold, where DefaultTextStyle is still
     // MaterialApp's monospace fallback, so take the theme's style instead.
     final base = Theme.of(context).textTheme.bodyMedium ?? const TextStyle();
-    final key = (home.code, foreign.code, rate, scaler, width, locale, base);
+    final key = (
+      home.code,
+      foreign.code,
+      rate,
+      scaler,
+      width,
+      locale,
+      base,
+      _allExact,
+    );
     if (_sizeKey == key && _sizeCache != null) return _sizeCache!;
 
     final textDir = Directionality.of(context);
@@ -670,6 +697,9 @@ class _HomeScreenState extends State<HomeScreen>
         for (final r in rows) ...[
           widthOf(rowLabel(home, foreign, r.homeAmount, fmt), s),
           widthOf(rowLabel(foreign, home, r.foreignAmount, fmt), s),
+          // All exact: one size that fits the cents too.
+          if (_allExact && !r.isExact)
+            widthOf(_RowTile.exactLabel(r, home, foreign, rate, fmt), s),
         ],
       ].fold(0.0, math.max),
     );
@@ -873,6 +903,7 @@ class _RowTile extends StatelessWidget {
     required this.foreign,
     required this.fmt,
     required this.onTap,
+    required this.onLongPress,
   });
 
   final double size;
@@ -892,25 +923,27 @@ class _RowTile extends StatelessWidget {
 
   /// Null when the row is exact as it is.
   final VoidCallback? onTap;
+  final VoidCallback onLongPress;
 
   /// The side that stays put when the exact amount shows: the banknote, or home
   /// in a plain row.
-  ExactSide get _fixed => row.isBill ? row.exactSide : ExactSide.home;
+  static ExactSide _fixedSide(PriceRow row) =>
+      row.isBill ? row.exactSide : ExactSide.home;
 
   @override
   Widget build(BuildContext context) {
-    final line = _line(context);
-    if (onTap == null) return line;
     return Semantics(
-      button: true,
-      onTapHint: Strings.showExact,
+      button: onTap != null,
+      onTapHint: onTap == null ? null : Strings.showExact,
+      onLongPressHint: Strings.flipAll,
       child: MouseRegion(
-        cursor: SystemMouseCursors.click,
+        cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
         child: GestureDetector(
-          key: const Key('rounded-row'),
+          key: Key(onTap == null ? 'exact-row' : 'rounded-row'),
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          child: line,
+          onLongPress: onLongPress,
+          child: _line(context),
         ),
       ),
     );
@@ -970,7 +1003,7 @@ class _RowTile extends StatelessWidget {
     // Every number sits by the sign, so each column has one straight edge.
     // It changes ends on the way across.
     final edge = Alignment((left ? 1 : -1) * (1 - 2 * cross.value), 0);
-    final converted = side != _fixed;
+    final converted = side != _fixedSide(row);
     final label = _HomeScreenState.rowLabel(
       c,
       other,
@@ -992,7 +1025,10 @@ class _RowTile extends StatelessWidget {
       );
     }
 
-    final exact = converted ? _exact(c, other) : null;
+    final rate = exactRate;
+    final exact = converted && rate != null
+        ? exactLabel(row, home, foreign, rate, fmt)
+        : null;
     final number = _FadingNumber(
       exact ?? label,
       style: _HomeScreenState.numberStyle(
@@ -1016,20 +1052,20 @@ class _RowTile extends StatelessWidget {
     );
   }
 
-  /// What the fixed side comes to at today's rate, to the cent, while the row
-  /// shows its exact amount.
-  String? _exact(CurrencyInfo c, CurrencyInfo other) {
-    final rate = exactRate;
-    if (rate == null) return null;
-    final amount =
-        NumberFormat.decimalPatternDigits(
-          locale: fmt.locale,
-          decimalDigits: c.decimals,
-        ).format(
-          _fixed == ExactSide.home
-              ? row.homeAmount * rate
-              : row.foreignAmount / rate,
-        );
+  /// What the fixed side comes to at today's [rate], to the cent.
+  static String exactLabel(
+    PriceRow row,
+    CurrencyInfo home,
+    CurrencyInfo foreign,
+    double rate,
+    NumberFormat fmt,
+  ) {
+    final toForeign = _fixedSide(row) == ExactSide.home;
+    final (c, other) = toForeign ? (foreign, home) : (home, foreign);
+    final amount = NumberFormat.decimalPatternDigits(
+      locale: fmt.locale,
+      decimalDigits: c.decimals,
+    ).format(toForeign ? row.homeAmount * rate : row.foreignAmount / rate);
     return '${signFor(c, other) ?? ''}$amount';
   }
 

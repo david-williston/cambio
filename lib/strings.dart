@@ -1,6 +1,7 @@
 /// All user-facing text in one place (English only for v0.1).
 class Strings {
   static const showExact = 'show the exact amount';
+  static const flipAll = 'show every amount exact or rounded';
   static const appName = 'Cambio';
   static const swap = 'Swap currencies';
   static const swapsSides = 'swaps sides';

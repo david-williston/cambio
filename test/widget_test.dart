@@ -809,6 +809,60 @@ void main() {
     expect(notes, {'CAD', 'MXN'});
   });
 
+  testWidgets('a long press turns every row exact, and back', (tester) async {
+    reduceMotion(tester);
+    SharedPreferences.setMockInitialValues({
+      CurrencyChoice.homeKey: 'MXN',
+      CurrencyChoice.foreignKey: 'CAD',
+    });
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(offlineApp());
+    await tester.pump();
+
+    final rows = find.byKey(const Key('rounded-row'));
+    int rounded() => find.text('≈').evaluate().length;
+    final all = rounded();
+    expect(all, greaterThan(2));
+
+    // One tapped by hand, then all of them from another.
+    await tester.tap(rows.first);
+    await tester.pump();
+    expect(rounded(), all - 1);
+    await tester.longPress(rows.at(1));
+    await tester.pump();
+    expect(rounded(), 0);
+    // Still one size for the whole list, cents and all.
+    final sizes = {
+      for (final key in ['number-left', 'number-right'])
+        for (final t in tester.widgetList<Text>(
+          find.descendant(
+            of: find.byKey(Key(key)),
+            matching: find.byType(Text),
+          ),
+        ))
+          t.style!.fontSize!.toStringAsFixed(3),
+    };
+    expect(sizes, hasLength(1));
+
+    // It holds through a swap, and a tap still turns a single row.
+    await tester.tap(find.byTooltip('Swap currencies'));
+    await tester.pump();
+    expect(rounded(), 0);
+    await tester.tap(find.byTooltip('Swap currencies'));
+    await tester.pump();
+    await tester.tap(rows.first);
+    await tester.pump();
+    expect(rounded(), 1);
+
+    // Holding an exact one brings every row back to rounded.
+    await tester.longPress(rows.at(1));
+    await tester.pump();
+    expect(rounded(), all);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a swap glides both sides across', (tester) async {
     reduceMotion(tester, on: false);
     SharedPreferences.setMockInitialValues({
