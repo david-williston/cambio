@@ -659,10 +659,11 @@ void main() {
         .opacity;
     final codes = find.byType(AppBar);
     double bodyTop() => tester.getBottomLeft(codes).dy;
-    // The ticker is on top, and the prices follow right below the codes.
+    // The name, the ticker, the codes, then the prices right below.
+    final brandBottom = tester.getBottomLeft(find.byKey(const Key('brand'))).dy;
     final codesTop = tester.getTopLeft(codes).dy;
     expect(tester.getBottomLeft(find.byType(RateTicker)).dy, codesTop);
-    expect(tester.getTopLeft(find.byType(RateTicker)).dy, 0);
+    expect(tester.getTopLeft(find.byType(RateTicker)).dy, brandBottom);
     expect(tester.getTopLeft(list).dy, bodyTop());
     expect(panel, findsNothing);
 
@@ -675,7 +676,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     // Open: the codes are at the top, the calculator right below them, and the
     // list and ticker are gone.
-    expect(tester.getTopLeft(codes).dy, 0);
+    expect(tester.getTopLeft(codes).dy, brandBottom);
     expect(top(), bodyTop());
     expect(list, findsNothing);
     expect(find.byType(RateTicker), findsNothing);
@@ -820,6 +821,44 @@ void main() {
       expect(onLeft, code == 'CAD', reason: code);
     }
     expect(notes, {'CAD', 'MXN'});
+  });
+
+  testWidgets('the name is at the very top, calculator open or not', (
+    tester,
+  ) async {
+    reduceMotion(tester);
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(offlineApp());
+    await tester.pump();
+    final brand = find.byKey(const Key('brand'));
+    final name = find.descendant(of: brand, matching: find.text('Cambio'));
+    expect(name, findsOneWidget);
+    expect(tester.getTopLeft(brand), Offset.zero);
+    // Centred, and as big as the currency codes.
+    final logo = find.descendant(of: brand, matching: find.byType(Image));
+    expect(
+      (tester.getTopLeft(logo).dx + tester.getTopRight(name).dx) / 2,
+      moreOrLessEquals(180, epsilon: 1),
+    );
+    final code = find.descendant(
+      of: find.byKey(const Key('code-home')),
+      matching: find.byType(Text),
+    );
+    expect(
+      tester.widget<Text>(name).style!.fontSize,
+      tester.widget<Text>(code.first).style!.fontSize,
+    );
+    expect(
+      tester.getBottomLeft(brand).dy,
+      lessThanOrEqualTo(tester.getTopLeft(find.byType(RateTicker)).dy),
+    );
+
+    await tester.tap(find.byKey(const Key('calculator-button')));
+    await tester.pumpAndSettle();
+    expect(name.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a long press turns every row exact, and back', (tester) async {

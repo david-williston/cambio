@@ -554,7 +554,8 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  /// The ticker, the codes, then the list with the calculator over it. Opening
+  /// The app's name, the ticker, the codes, then the list with the calculator
+  /// over it. Opening
   /// floats the calculator up from the bottom while the list fades away and the
   /// ticker folds up, so the codes slide to the top; closing runs the same
   /// motion backwards. The list keeps its place meanwhile.
@@ -588,6 +589,8 @@ class _HomeScreenState extends State<HomeScreen>
           curve: Curves.easeInOutCubic,
           builder: (_, t, _) => Column(
             children: [
+              // Always there, the calculator included, so the name sticks.
+              const _Brand(),
               ClipRect(
                 child: Align(
                   alignment: Alignment.bottomCenter,
@@ -1359,4 +1362,45 @@ class _VersionLabel extends StatelessWidget {
       },
     );
   }
+}
+
+/// The logo and the name, centred and as big as the currency codes.
+class _Brand extends StatelessWidget {
+  const _Brand();
+
+  static const _height = 56.0;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    key: const Key('brand'),
+    height: _height,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: Image.asset(
+              'assets/brand/cambio-icon.png',
+              width: 40,
+              height: 40,
+              filterQuality: FilterQuality.medium,
+              excludeFromSemantics: true,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Semantics(
+            header: true,
+            child: Text(
+              Strings.appName,
+              textScaler: MediaQuery.textScalerOf(context)
+                  .clamp(maxScaleFactor: 1.2),
+              style: _HomeScreenState._head,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
