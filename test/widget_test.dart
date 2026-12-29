@@ -615,17 +615,26 @@ void main() {
           find.ancestor(of: list, matching: find.byType(Opacity)).first,
         )
         .opacity;
-    final bodyTop = tester.getBottomLeft(find.byType(AppBar)).dy;
+    final codes = find.byType(AppBar);
+    double bodyTop() => tester.getBottomLeft(codes).dy;
+    // The ticker is on top, and the prices follow right below the codes.
+    final codesTop = tester.getTopLeft(codes).dy;
+    expect(tester.getBottomLeft(find.byType(RateTicker)).dy, codesTop);
+    expect(tester.getTopLeft(find.byType(RateTicker)).dy, 0);
+    expect(tester.getTopLeft(list).dy, bodyTop());
     expect(panel, findsNothing);
 
     await tester.tap(find.byTooltip('Calculator'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 160));
-    expect(top(), greaterThan(bodyTop));
+    expect(top(), greaterThan(bodyTop()));
+    expect(tester.getTopLeft(codes).dy, inExclusiveRange(0, codesTop));
     expect(listOpacity(), inExclusiveRange(0, 1));
     await tester.pump(const Duration(milliseconds: 400));
-    // Open: it reaches the app bar, and the list and ticker are gone.
-    expect(top(), bodyTop);
+    // Open: the codes are at the top, the calculator right below them, and the
+    // list and ticker are gone.
+    expect(tester.getTopLeft(codes).dy, 0);
+    expect(top(), bodyTop());
     expect(list, findsNothing);
     expect(find.byType(RateTicker), findsNothing);
     expect(find.byKey(const Key('code-home')), findsOneWidget);
@@ -633,12 +642,14 @@ void main() {
     await tester.tap(find.byTooltip('Done'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 160));
-    expect(top(), greaterThan(bodyTop));
+    expect(top(), greaterThan(bodyTop()));
+    expect(tester.getTopLeft(codes).dy, inExclusiveRange(0, codesTop));
     expect(listOpacity(), inExclusiveRange(0, 1));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
     expect(panel, findsNothing);
     expect(list, findsOneWidget);
+    expect(tester.getTopLeft(codes).dy, codesTop);
     expect(find.byTooltip('Calculator'), findsOneWidget);
   });
 

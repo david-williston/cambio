@@ -261,6 +261,60 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final padSlide = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : _padSlide;
+    // The two codes head the two columns, so nothing comes between them.
+    final header = AppBar(
+      primary: false,
+      toolbarHeight: _headerHeight,
+      // A thin line under the column heads, rather than a tint on scrolling.
+      scrolledUnderElevation: 0,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      shape: Border(
+        bottom: BorderSide(
+          color: padOpen
+              ? Colors.transparent
+              : Theme.of(context).colorScheme.outlineVariant,
+        ),
+      ),
+      centerTitle: true,
+      title: Row(
+        children: [
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: _codeLabel(home, left: true),
+            ),
+          ),
+          SizedBox(
+            width: _centreWidth,
+            child: Center(
+              child: IconButton.filledTonal(
+                tooltip: Strings.swap,
+                onPressed: _swap,
+                iconSize: 36,
+                constraints: const BoxConstraints.tightFor(
+                  width: 64,
+                  height: 64,
+                ),
+                icon: AnimatedRotation(
+                  turns: _swapTurns,
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 250),
+                  curve: Curves.easeInOut,
+                  child: const Icon(Icons.swap_horiz),
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: _codeLabel(foreign, left: false),
+            ),
+          ),
+        ],
+      ),
+    );
     final scaffold = Scaffold(
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       // One button opens and closes the calculator, in the same spot.
@@ -298,98 +352,49 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
         ),
       ),
-      appBar: AppBar(
-        toolbarHeight: 76,
-        // The list is out of sight: no scrolled tint above the calculator.
-        scrolledUnderElevation: padOpen ? 0 : null,
-        centerTitle: true,
-        title: Row(
-          children: [
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: _codeLabel(home, left: true),
-              ),
-            ),
-            SizedBox(
-              width: _centreWidth,
-              child: Center(
-                child: IconButton.filledTonal(
-                  tooltip: Strings.swap,
-                  onPressed: _swap,
-                  iconSize: 36,
-                  constraints: const BoxConstraints.tightFor(
-                    width: 64,
-                    height: 64,
-                  ),
-                  icon: AnimatedRotation(
-                    turns: _swapTurns,
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : const Duration(milliseconds: 250),
-                    curve: Curves.easeInOut,
-                    child: const Icon(Icons.swap_horiz),
-                  ),
-                ),
-              ),
-            ),
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: _codeLabel(foreign, left: false),
-              ),
-            ),
-          ],
-        ),
-      ),
       body: _body(
         padSlide,
-        list: Column(
-          children: [
-            RateTicker(
-              snapshot: _rates.snapshot,
-              home: home.code,
-              foreign: foreign.code,
-              onSelect: _selectForeign,
-            ),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: () => _rates.refresh(force: true),
-                child: ListView.builder(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  // Stray Cats cards: compact at the start and middle, full at the
-                  // end. Rows keep their own count.
-                  itemCount: rows.length + 4,
-                  itemBuilder: (_, i) {
-                    final mid = rows.length ~/ 2;
-                    if (i == 0 || i == mid + 1) {
-                      return const _StrayCatsCard(compact: true);
-                    }
-                    if (i == rows.length + 2) return const _StrayCatsCard();
-                    if (i == rows.length + 3) {
-                      return _VersionLabel(
-                        home: home.code,
-                        foreign: foreign.code,
-                        rateDate: _rates.snapshot.apiDate,
-                      );
-                    }
-                    final n = i <= mid ? i - 1 : i - 2;
-                    final row = rows[n];
-                    return _RowTile(
-                      size: numberSize,
-                      exactRate: _exactRows.contains(_rowId(row)) ? rate : null,
-                      onTap: row.isExact ? null : () => _toggleExact(row),
-                      glintKey: (home.code, foreign.code, rate),
-                      row: row,
-                      home: home,
-                      foreign: foreign,
-                      fmt: fmt,
-                    );
-                  },
-                ),
-              ),
-            ),
-          ],
+        ticker: RateTicker(
+          snapshot: _rates.snapshot,
+          home: home.code,
+          foreign: foreign.code,
+          onSelect: _selectForeign,
+        ),
+        header: header,
+        list: RefreshIndicator(
+          onRefresh: () => _rates.refresh(force: true),
+          child: ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(),
+            // Stray Cats cards: compact after the first prices and halfway
+            // down the rest, full at the end. Rows keep their own count.
+            itemCount: rows.length + 4,
+            itemBuilder: (_, i) {
+              final early = math.min(4, rows.length);
+              final mid = (early + rows.length) ~/ 2;
+              if (i == early || i == mid + 1) {
+                return const _StrayCatsCard(compact: true);
+              }
+              if (i == rows.length + 2) return const _StrayCatsCard();
+              if (i == rows.length + 3) {
+                return _VersionLabel(
+                  home: home.code,
+                  foreign: foreign.code,
+                  rateDate: _rates.snapshot.apiDate,
+                );
+              }
+              final row = rows[i < early ? i : (i <= mid ? i - 1 : i - 2)];
+              return _RowTile(
+                size: numberSize,
+                exactRate: _exactRows.contains(_rowId(row)) ? rate : null,
+                onTap: row.isExact ? null : () => _toggleExact(row),
+                glintKey: (home.code, foreign.code, rate),
+                row: row,
+                home: home,
+                foreign: foreign,
+                fmt: fmt,
+              );
+            },
+          ),
         ),
         calculator: _calculator(fmt),
       ),
@@ -404,36 +409,71 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  /// The ticker and list, with the calculator over them. Opening floats the
-  /// calculator up from the bottom while the list fades away; closing runs the
-  /// same motion backwards. The list keeps its place meanwhile.
+  /// The ticker, the codes, then the list with the calculator over it. Opening
+  /// floats the calculator up from the bottom while the list fades away and the
+  /// ticker folds up, so the codes slide to the top; closing runs the same
+  /// motion backwards. The list keeps its place meanwhile.
   Widget _body(
     Duration duration, {
+    required Widget ticker,
+    required Widget header,
     required Widget list,
     required Widget calculator,
-  }) => TweenAnimationBuilder<double>(
-    tween: Tween(end: padOpen ? 1 : 0),
-    duration: duration,
-    curve: Curves.easeInOutCubic,
-    builder: (_, t, _) => Stack(
-      fit: StackFit.expand,
-      children: [
-        Visibility(
-          visible: t < 1,
-          maintainState: true,
-          child: IgnorePointer(
-            ignoring: padOpen,
-            child: Opacity(opacity: 1 - t, child: list),
+  }) {
+    Widget fading(double t, Widget child) => Visibility(
+      visible: t < 1,
+      maintainState: true,
+      child: IgnorePointer(
+        ignoring: padOpen,
+        child: Opacity(opacity: 1 - t, child: child),
+      ),
+    );
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // Dark status bar icons on the pale screen, and the reverse.
+      value:
+          (Theme.of(context).brightness == Brightness.light
+                  ? SystemUiOverlayStyle.dark
+                  : SystemUiOverlayStyle.light)
+              .copyWith(statusBarColor: Colors.transparent),
+      child: SafeArea(
+        bottom: false,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: padOpen ? 1 : 0),
+          duration: duration,
+          curve: Curves.easeInOutCubic,
+          builder: (_, t, _) => Column(
+            children: [
+              ClipRect(
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  heightFactor: 1 - t,
+                  child: fading(t, ticker),
+                ),
+              ),
+              SizedBox(height: _headerHeight, child: header),
+              Expanded(
+                child: ClipRect(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      fading(t, list),
+                      if (t > 0)
+                        FractionalTranslation(
+                          translation: Offset(0, 1 - t),
+                          child: calculator,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-        if (t > 0)
-          FractionalTranslation(
-            translation: Offset(0, 1 - t),
-            child: calculator,
-          ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
+
+  static const _headerHeight = 76.0;
 
   /// The calculator button's size, and its gap to the screen's bottom edge.
   static const _buttonSize = 80.0;
