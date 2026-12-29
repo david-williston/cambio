@@ -32,6 +32,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   CurrencyInfo home = cad;
   CurrencyInfo foreign = jpy;
 
+  /// Codes used last, newest first: the top of the currency picker.
+  List<String> _recent = const [];
+
   /// Calculator: which currency the typed digits are in, and the digits.
   bool activeHome = true;
   String digits = '';
@@ -54,13 +57,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _rates.addListener(_onRates);
     _rates.start();
-    CurrencyChoice.load().then((pair) {
-      if (!mounted) return;
-      setState(() {
-        home = pair.$1;
-        foreign = pair.$2;
-      });
+    _loadChoice();
+  }
+
+  Future<void> _loadChoice() async {
+    final (h, f) = await CurrencyChoice.load();
+    final recent = await CurrencyChoice.loadRecent();
+    if (!mounted) return;
+    setState(() {
+      home = h;
+      foreign = f;
+      // The pair on screen counts as used, even before the first switch.
+      _recent = CurrencyChoice.newest([...recent, f.code, h.code]);
     });
+  }
+
+  /// Moves a currency just switched to to the top of the picker.
+  void _remember(CurrencyInfo c) {
+    _recent = CurrencyChoice.newest([c.code, ..._recent]);
+    CurrencyChoice.saveRecent(_recent);
   }
 
   @override
@@ -103,8 +118,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       title: left ? Strings.pickHome : Strings.pickForeign,
       current: current,
       other: other,
+      recent: _recent,
     );
     if (!mounted || c == null || c.code == current.code) return;
+    _remember(c);
     if (c.code == other.code) return _swap();
     setState(() {
       if (left) {
@@ -121,6 +138,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// A ticker tap: same as choosing it in the foreign picker.
   void _selectForeign(CurrencyInfo c) {
     if (c.code == foreign.code || c.code == home.code) return;
+    _remember(c);
     setState(() {
       foreign = c;
       digits = '';

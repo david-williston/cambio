@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
 
 import '../data/currencies.dart';
+import '../logic/currency_choice.dart';
 import '../strings.dart';
 
 /// Bottom sheet listing every supported currency. Resolves to the chosen one,
 /// or null if dismissed. [other] is the currency on the opposite side:
-/// choosing it swaps the sides.
+/// choosing it swaps the sides. The [recent] codes are listed first,
+/// above a divider.
 Future<CurrencyInfo?> pickCurrency(
   BuildContext context, {
   required String title,
   required CurrencyInfo current,
   required CurrencyInfo other,
+  required List<String> recent,
 }) => showModalBottomSheet<CurrencyInfo>(
   context: context,
   showDragHandle: true,
@@ -33,9 +36,9 @@ Future<CurrencyInfo?> pickCurrency(
                 ),
               ),
             ),
-            for (final c
-                in currencies.values.toList()
-                  ..sort((a, b) => a.name.compareTo(b.name)))
+            for (final (i, c) in CurrencyChoice.ordered(recent).indexed) ...[
+              if (i > 0 && i == recent.length)
+                const Divider(indent: 24, endIndent: 24),
               ListTile(
                 key: Key('pick-${c.code}'),
                 minTileHeight: 64,
@@ -61,6 +64,7 @@ Future<CurrencyInfo?> pickCurrency(
                 selected: c.code == current.code,
                 onTap: () => Navigator.of(context).pop(c),
               ),
+            ],
             const SizedBox(height: 8),
           ],
         ),

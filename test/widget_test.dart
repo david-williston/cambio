@@ -7,8 +7,8 @@ import 'package:cambio/ui/number_pad.dart';
 
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -381,5 +381,79 @@ void main() {
     await tester.tap(find.text('Done'));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Tap to enter'), findsNothing);
+  });
+
+  testWidgets('switched-to currencies move to the top of the picker', (
+    tester,
+  ) async {
+    reduceMotion(tester);
+    await tester.pumpWidget(offlineApp());
+    await tester.pumpAndSettle();
+
+    Future<void> open(String side) async {
+      await tester.tap(find.byKey(Key('code-$side')));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> pick(String code) async {
+      await tester.ensureVisible(find.byKey(Key('pick-$code')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key('pick-$code')));
+      await tester.pumpAndSettle();
+    }
+
+    List<String> order() => [
+      for (final t in tester.widgetList<ListTile>(find.byType(ListTile)))
+        if (t.key case ValueKey<String>(:final value)
+            when value.startsWith('pick-'))
+          value.substring(5),
+    ];
+
+    await open('foreign');
+    await pick('MXN');
+    await open('foreign');
+    await pick('ETB');
+
+    // Both sides share the order; the rest stay in name order.
+    await open('home');
+    expect(order().take(4), ['ETB', 'MXN', 'JPY', 'CAD']);
+    expect(order().length, currencies.length);
+    expect(
+      order().skip(4),
+      CurrencyChoice.ordered(const [])
+          .map((c) => c.code)
+          .where((c) => !['ETB', 'MXN', 'JPY', 'CAD'].contains(c)),
+    );
+
+    // The divider sits between the recent ones and the rest.
+    final divider = tester.getCenter(find.byType(Divider)).dy;
+    expect(
+      tester.getCenter(find.byKey(const Key('pick-CAD'))).dy,
+      lessThan(divider),
+    );
+    expect(
+      tester.getCenter(find.byKey(const Key('pick-BRL'))).dy,
+      greaterThan(divider),
+    );
+
+    // It survives a restart.
+    expect(await CurrencyChoice.loadRecent(), ['ETB', 'MXN', 'JPY', 'CAD']);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(offlineApp());
+    await tester.pumpAndSettle();
+    await open('foreign');
+    expect(order().take(4), ['ETB', 'MXN', 'JPY', 'CAD']);
+
+    // A fifth one sends the oldest back to its place in name order.
+    await pick('USD');
+    await open('foreign');
+    expect(order().take(4), ['USD', 'ETB', 'MXN', 'JPY']);
+    expect(
+      order().skip(4),
+      CurrencyChoice.ordered(const [])
+          .map((c) => c.code)
+          .where((c) => !['USD', 'ETB', 'MXN', 'JPY'].contains(c)),
+    );
+    expect(await CurrencyChoice.loadRecent(), ['USD', 'ETB', 'MXN', 'JPY']);
   });
 }
