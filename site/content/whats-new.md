@@ -3,6 +3,13 @@ title: "What's new"
 description: "What changed in each release of Cambio."
 ---
 
+## 1.2.0 (29 December 2026)
+
+- **Check for an update yourself.** Press the version number at the top. Cambio tells you if you're up to date, or shows an "Update available" button that brings you to this website.
+- **Cambio says what it is.** Its name now has "currency converter" underneath, and a side of its own, with the version on the other.
+
+[Use it in your browser](https://david-williston.github.io/cambio/app/) · [Download the APK](https://github.com/david-williston/cambio/releases/download/v1.2.0/cambio-1.2.0.apk) · [Release page](https://github.com/david-williston/cambio/releases/tag/v1.2.0)
+
 ## 1.1.0 (29 December 2026)
 
 - **Know when there's an update.** The version number is now beside the name. When a newer one is out, it turns into an Update button that brings you to this website.

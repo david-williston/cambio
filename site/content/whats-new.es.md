@@ -3,6 +3,13 @@ title: "Novedades"
 description: "Qué cambió en cada versión de Cambio."
 ---
 
+## 1.2.0 (29 de diciembre de 2026)
+
+- **Busca actualizaciones cuando quieras.** Toca el número de versión en la parte de arriba. Cambio te dice si estás al día (Up to date) o muestra un botón "Update available" que te trae a este sitio.
+- **Cambio dice lo que es.** Debajo del nombre ahora pone "currency converter" (conversor de monedas). El nombre tiene su propio lado y la versión, el otro.
+
+[Úsalo en tu navegador](https://david-williston.github.io/cambio/app/) · [Descargar el APK](https://github.com/david-williston/cambio/releases/download/v1.2.0/cambio-1.2.0.apk) · [Página de la versión](https://github.com/david-williston/cambio/releases/tag/v1.2.0)
+
 ## 1.1.0 (29 de diciembre de 2026)
 
 - **Entérate cuando haya una actualización.** El número de versión ahora está junto al nombre. Cuando sale una más nueva, se convierte en un botón Update que te trae a este sitio.

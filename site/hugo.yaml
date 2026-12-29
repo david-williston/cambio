@@ -27,7 +27,7 @@ params:
   ShowCodeCopyButtons: false
   displayFullLangName: true
   githubURL: https://github.com/david-williston/cambio
-  appVersion: "1.1.0"
+  appVersion: "1.2.0"
   webApp: false   # pages.yml turns it on when the release has a web version
   label:
     text: Cambio
