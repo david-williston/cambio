@@ -2,6 +2,7 @@ import 'package:cambio/data/currencies.dart';
 import 'package:cambio/data/rate_repository.dart';
 import 'package:cambio/logic/currency_choice.dart';
 import 'package:cambio/main.dart';
+import 'package:cambio/ui/bill_chip.dart';
 import 'package:cambio/ui/glint.dart';
 import 'package:cambio/ui/number_pad.dart';
 import 'package:cambio/ui/rate_ticker.dart';
@@ -233,11 +234,10 @@ void main() {
   }
 
   // Row number size floors on a 412dp phone at text scale 1.0, signs
-  // included (null: none). "¥10,000" is CAD to JPY's widest; without the
-  // sign it would be 41.7.
+  // included (null: none). 28 is the largest a plain row gets.
   for (final (pair, min, max) in [
-    (('CAD', 'JPY'), 35.0, 44.0),
-    (('CAD', 'COP'), 32.0, 44.0),
+    (('CAD', 'JPY'), 28.0, 44.0),
+    (('CAD', 'COP'), 28.0, 44.0),
     (('COP', 'CAD'), null, 44.0),
     (('CAD', 'VND'), 24.0, 44.0),
     (('USD', 'VND'), null, 44.0),
@@ -598,5 +598,41 @@ void main() {
       tester.getRect(find.byKey(const Key('app-version'))).bottom,
       lessThanOrEqualTo(button.top),
     );
+  });
+
+  testWidgets('banknotes sit on cards: note left, worth right', (tester) async {
+    reduceMotion(tester);
+    SharedPreferences.setMockInitialValues({
+      CurrencyChoice.homeKey: 'CAD',
+      CurrencyChoice.foreignKey: 'MXN',
+    });
+    tester.view.physicalSize = const Size(1080, 2424);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(offlineApp());
+    await tester.pumpAndSettle();
+    final cards = find.byKey(const Key('bill-card'));
+    expect(cards, findsWidgets);
+    final notes = <String>{};
+    for (final e in cards.evaluate()) {
+      final card = find.byWidget(e.widget);
+      final bill = find.descendant(of: card, matching: find.byType(BillChip));
+      notes.add(tester.widget<BillChip>(bill).currency.code);
+      expect(
+        tester.getRect(bill).right,
+        lessThan(
+          tester
+              .getRect(
+                find.descendant(of: card, matching: find.byType(Text)).last,
+              )
+              .left,
+        ),
+      );
+    }
+    // Both currencies' notes are on the same side, and as both use "$", the
+    // card names the currency of the worth.
+    expect(notes, {'CAD', 'MXN'});
+    expect(find.text(' CAD'), findsWidgets);
+    expect(find.text(' MXN'), findsWidgets);
   });
 }

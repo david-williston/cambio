@@ -1,4 +1,5 @@
 import 'dart:io' show Platform;
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -295,7 +296,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 child: ListView.builder(
                   physics: const AlwaysScrollableScrollPhysics(),
                   // Stray Cats cards: compact at the start and middle, full at the
-                  // end. Rows keep their own count for the ledger bands.
+                  // end. Rows keep their own count.
                   itemCount: rows.length + 4,
                   itemBuilder: (_, i) {
                     final mid = rows.length ~/ 2;
@@ -311,26 +312,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       );
                     }
                     final n = i <= mid ? i - 1 : i - 2;
-                    return ColoredBox(
-                      // Ledger bands: every other row (bill and numbers
-                      // together) gets a faint full-width tint.
-                      color: n.isOdd
-                          ? Theme.of(context).colorScheme.primary
-                                .withValues(alpha: 0.05)
-                          : Colors.transparent,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: _rowEdge,
-                        ),
-                        child: _RowTile(
-                          layout: listLayout,
-                          glintKey: (home.code, foreign.code, rate),
-                          row: rows[n],
-                          home: home,
-                          foreign: foreign,
-                          fmt: fmt,
-                        ),
-                      ),
+                    return _RowTile(
+                      layout: listLayout,
+                      glintKey: (home.code, foreign.code, rate),
+                      row: rows[n],
+                      home: home,
+                      foreign: foreign,
+                      fmt: fmt,
                     );
                   },
                 ),
@@ -338,7 +326,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ),
           ],
         ),
-        calculator: _calculator(fmt, listLayout.size),
+        calculator: _calculator(fmt),
       ),
     );
     // The back gesture closes the calculator before it leaves the app.
@@ -388,21 +376,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   static const _centreWidth = 72.0;
 
-  /// Horizontal edge padding of a row; also the space above and below a bill
-  /// and below the number line, so the rhythm is even.
+  /// Horizontal edge padding of a plain row.
   static const _rowEdge = 16.0;
 
   /// Gap between each number column and the centre symbol column.
-  static const _colGap = 16.0;
+  static const _colGap = 8.0;
 
-  /// Largest row number size; the list shrinks it only when the widest left or
-  /// right number would not fit its half.
-  static const _rowSize = 44.0;
+  /// Largest number size in a plain row, and largest worth on a banknote's
+  /// card. The card's is bigger, so the eye goes from note to note. Each
+  /// shrinks for the whole list only when its widest number would not fit.
+  static const _rowSize = 28.0;
+  static const _cardSize = 40.0;
+
+  /// Largest amount size in the calculator's boxes.
+  static const _calculatorSize = 40.0;
 
   Object? _layoutKey;
   _ListLayout? _layoutCache;
 
-  /// One font size and two column widths for the whole list, measured once per
+  /// The font sizes and column widths for the whole list, measured once per
   /// pair / rate / text scale / width change (not per row, not per frame).
   _ListLayout _layoutFor(
     BuildContext context,
@@ -420,12 +412,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (_layoutKey == key && _layoutCache != null) return _layoutCache!;
 
     final textDir = Directionality.of(context);
-    double widthOf(String text, double size, bool exact) {
+    double widthOf(String text, double size, {bool card = false}) {
       final tp = TextPainter(
         text: TextSpan(
           text: text,
           // Measure in the real font (Nunito), not the fallback.
-          style: base.merge(numberStyle(size, exact)),
+          style: base.merge(card ? cardStyle(size) : numberStyle(size)),
         ),
         textDirection: textDir,
         textScaler: scaler,
@@ -436,39 +428,52 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       return w;
     }
 
+    final plain = rows.where((r) => !r.isBill);
     final lefts = [
-      for (final r in rows)
-        (
-          rowLabel(home, foreign, r.homeAmount, fmt),
-          r.exactSide == ExactSide.home,
-        ),
+      for (final r in plain) rowLabel(home, foreign, r.homeAmount, fmt),
     ];
     final rights = [
-      for (final r in rows)
-        (
-          rowLabel(foreign, home, r.foreignAmount, fmt),
-          r.exactSide != ExactSide.home,
-        ),
+      for (final r in plain) rowLabel(foreign, home, r.foreignAmount, fmt),
     ];
-    double widest(List<(String, bool)> col, double size) => col.fold(
-      0.0,
-      (m, e) => widthOf(e.$1, size, e.$2) > m ? widthOf(e.$1, size, e.$2) : m,
-    );
+    double widest(List<String> col, double size) =>
+        col.fold(0.0, (m, t) => math.max(m, widthOf(t, size)));
+
+    // The largest size, up to [from], at which [widthAt] fits [room].
+    double fit(double from, double room, double Function(double) widthAt) {
+      var size = from;
+      for (var i = 0; i < 8; i++) {
+        final w = widthAt(size);
+        if (w <= room) break;
+        size = size * room / w * 0.995;
+      }
+      return size;
+    }
 
     // Each column must fit its half: half the row, less half the symbol column
     // and a gap. The symbol stays at the exact centre.
-    final avail = (width - 2 * _rowEdge - _centreWidth) / 2 - _colGap;
-    var size = _rowSize;
-    for (var i = 0; i < 8; i++) {
-      final w = [
-        widest(lefts, size),
-        widest(rights, size),
-      ].reduce((a, b) => a > b ? a : b);
-      if (w <= avail) break;
-      size = size * avail / w * 0.995;
-    }
+    final size = fit(
+      _rowSize,
+      (width - 2 * _rowEdge - _centreWidth) / 2 - _colGap,
+      (s) => math.max(widest(lefts, s), widest(rights, s)),
+    );
+    final cardSize = fit(
+      _cardSize,
+      _BillCard.textWidth(width),
+      (s) => rows.where((r) => r.isBill).fold(0.0, (m, r) {
+        final w = _BillCard.worth(r, home, foreign, fmt);
+        final code = w.code;
+        return math.max(
+          m,
+          widthOf(w.amount, s, card: true) +
+              (code == null
+                  ? 0
+                  : widthOf(' $code', s * _BillCard.codeScale, card: true)),
+        );
+      }),
+    );
     final layout = _ListLayout(
       size: size,
+      cardSize: cardSize,
       leftWidth: widest(lefts, size).ceilToDouble(),
       rightWidth: widest(rights, size).ceilToDouble(),
     );
@@ -486,18 +491,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     NumberFormat fmt,
   ) => '${signFor(c, other) ?? ''}${fmt.format(amount)}';
 
-  /// Row number style: exact side heavier and bright, converted side dimmer.
-  static TextStyle numberStyle(double size, bool exact) => TextStyle(
+  /// A plain row's numbers: one weight on both sides, so nothing competes with
+  /// the banknotes.
+  static TextStyle numberStyle(double size) => TextStyle(
     fontSize: size,
-    fontWeight: exact ? FontWeight.w800 : FontWeight.w700,
+    fontWeight: FontWeight.w600,
+    fontFeatures: const [FontFeature.tabularFigures()],
+  );
+
+  /// What a banknote is worth, on its card.
+  static TextStyle cardStyle(double size) => TextStyle(
+    fontSize: size,
+    fontWeight: FontWeight.w800,
+    height: 1.1,
     fontFeatures: const [FontFeature.tabularFigures()],
   );
 
   static const _head = TextStyle(fontSize: 30, fontWeight: FontWeight.w900);
 
   /// Fills the screen below the app bar: two amount boxes, then the keys.
-  /// [numberSize] is the list's number size, so typed amounts match the rows.
-  Widget _calculator(NumberFormat fmt, double numberSize) {
+  Widget _calculator(NumberFormat fmt) {
     final scheme = Theme.of(context).colorScheme;
     final total = sum.value;
 
@@ -577,7 +590,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           text,
                           maxLines: 1,
                           style: TextStyle(
-                            fontSize: numberSize,
+                            fontSize: _calculatorSize,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -631,19 +644,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 }
 
-/// The list-wide number size and column widths.
+/// The list-wide number sizes and column widths.
 class _ListLayout {
   const _ListLayout({
     required this.size,
+    required this.cardSize,
     required this.leftWidth,
     required this.rightWidth,
   });
 
   final double size;
+  final double cardSize;
   final double leftWidth;
   final double rightWidth;
 }
 
+/// One line of the cheat sheet: a banknote on its own card, or a plain row for
+/// a price in between.
 class _RowTile extends StatelessWidget {
   const _RowTile({
     required this.layout,
@@ -665,166 +682,242 @@ class _RowTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (row.isBill) {
+      return _BillCard(
+        size: layout.cardSize,
+        glintKey: glintKey,
+        row: row,
+        home: home,
+        foreign: foreign,
+        fmt: fmt,
+      );
+    }
     final scheme = Theme.of(context).colorScheme;
-    final homeExact = row.exactSide == ExactSide.home;
-    final dim = Color.alphaBlend(
-      scheme.onSurface.withValues(alpha: 0.35),
-      scheme.onSurfaceVariant,
-    );
-
-    TextStyle styleFor(bool exact) => _HomeScreenState.numberStyle(
-      layout.size,
-      exact,
-    ).copyWith(color: exact ? scheme.onSurface : dim);
-
-    const edge = _HomeScreenState._rowEdge;
-    return Padding(
-      padding: const EdgeInsets.only(top: edge, bottom: edge),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final homeText = _HomeScreenState.rowLabel(
-            home,
-            foreign,
-            row.homeAmount,
-            fmt,
-          );
-          final foreignText = _HomeScreenState.rowLabel(
-            foreign,
-            home,
-            row.foreignAmount,
-            fmt,
-          );
-          final homeStyle = styleFor(homeExact);
-          final foreignStyle = styleFor(!homeExact);
-
-          final reduced = MediaQuery.disableAnimationsOf(context);
-          Widget number(String text, TextStyle base, TextAlign align) {
-            final at = align == TextAlign.left
-                ? Alignment.centerLeft
-                : Alignment.centerRight;
-            return AnimatedSwitcher(
-              duration: reduced
-                  ? Duration.zero
-                  : const Duration(milliseconds: 250),
-              layoutBuilder: (current, previous) =>
-                  Stack(alignment: at, children: [...previous, ?current]),
-              child: Text(
-                text,
-                key: ValueKey(text),
-                maxLines: 1,
-                softWrap: false,
-                textAlign: align,
-                style: base,
+    final style = _HomeScreenState.numberStyle(layout.size);
+    Widget number(String side, String text, double width, bool left) =>
+        Expanded(
+          child: Align(
+            alignment: left ? Alignment.centerRight : Alignment.centerLeft,
+            child: Padding(
+              padding: EdgeInsets.only(
+                left: left ? 0 : _HomeScreenState._colGap,
+                right: left ? _HomeScreenState._colGap : 0,
               ),
-            );
-          }
-
-          final hasBill = row.isBill;
-          // A bill sits on its own line, anchored to its side, so it may use
-          // up to 70% of the row. With bills on both sides, each takes a half.
-          final homeBill = hasBill && homeExact;
-          final foreignBill = hasBill && !homeExact;
-          final bothBills = homeBill && foreignBill;
-          final billW = bothBills
-              ? ((box.maxWidth - 8) / 2).clamp(60.0, 400.0)
-              : (box.maxWidth * 0.7).clamp(60.0, 400.0);
-          Widget chip(CurrencyInfo c, int amount) => Glint(
-            idleEvery: const Duration(seconds: 7),
-            child: BillChip(currency: c, value: amount, width: billW),
-          );
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (bothBills)
-                Row(
-                  children: [
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: chip(home, row.homeAmount),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: chip(foreign, row.foreignAmount),
-                      ),
-                    ),
-                  ],
-                )
-              else if (homeBill)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: chip(home, row.homeAmount),
-                )
-              else if (foreignBill)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: chip(foreign, row.foreignAmount),
+              child: SizedBox(
+                key: Key('num-$side'),
+                width: width,
+                child: _FadingNumber(
+                  text,
+                  style: style.copyWith(color: scheme.onSurface),
+                  // Both sides hug the symbol, so a row reads as one phrase.
+                  align: left ? TextAlign.right : TextAlign.left,
                 ),
-              if (hasBill) const SizedBox(height: edge),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: Padding(
-                        padding: const EdgeInsets.only(
-                          right: _HomeScreenState._colGap,
-                        ),
-                        child: SizedBox(
-                          key: const Key('num-left'),
-                          width: layout.leftWidth,
-                          child: number(homeText, homeStyle, TextAlign.right),
-                        ),
-                      ),
+              ),
+            ),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: _HomeScreenState._rowEdge,
+        vertical: 10,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          number(
+            'left',
+            _HomeScreenState.rowLabel(home, foreign, row.homeAmount, fmt),
+            layout.leftWidth,
+            true,
+          ),
+          SizedBox(
+            key: const Key('row-symbol'),
+            width: _HomeScreenState._centreWidth,
+            child: Glint(
+              trigger: glintKey,
+              onAppear: false,
+              strength: 0.7,
+              child: Text(
+                row.isExact ? '=' : '≈',
+                textAlign: TextAlign.center,
+                style: style.copyWith(color: scheme.primary),
+              ),
+            ),
+          ),
+          number(
+            'right',
+            _HomeScreenState.rowLabel(foreign, home, row.foreignAmount, fmt),
+            layout.rightWidth,
+            false,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A number that cross-fades when it changes.
+class _FadingNumber extends StatelessWidget {
+  const _FadingNumber(this.text, {required this.style, required this.align});
+
+  final String text;
+  final TextStyle style;
+  final TextAlign align;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 250),
+    layoutBuilder: (current, previous) => Stack(
+      alignment: align == TextAlign.right
+          ? Alignment.centerRight
+          : Alignment.centerLeft,
+      children: [...previous, ?current],
+    ),
+    child: Text(
+      text,
+      key: ValueKey(text),
+      maxLines: 1,
+      softWrap: false,
+      textAlign: align,
+      style: style,
+    ),
+  );
+}
+
+/// A banknote on a white card: the note always on the left, what it is worth
+/// always on the right, whichever currency it is.
+class _BillCard extends StatelessWidget {
+  const _BillCard({
+    required this.size,
+    required this.glintKey,
+    required this.row,
+    required this.home,
+    required this.foreign,
+    required this.fmt,
+  });
+
+  final double size;
+  final Object glintKey;
+  final PriceRow row;
+  final CurrencyInfo home;
+  final CurrencyInfo foreign;
+  final NumberFormat fmt;
+
+  static const _margin = 12.0;
+  static const _padding = 12.0;
+  static const _gap = 14.0;
+
+  /// The size of the currency code beside a bare amount.
+  static const codeScale = 0.45;
+
+  static double _billWidth(double screen) =>
+      (screen - 2 * (_margin + _padding + 1)) / 2;
+
+  /// Room for the words beside the note on a [screen] this wide.
+  static double textWidth(double screen) => _billWidth(screen) - _gap;
+
+  /// What the note is worth. The code comes along only when both currencies
+  /// use the same sign, and the amount is therefore bare.
+  static ({String amount, String? code}) worth(
+    PriceRow row,
+    CurrencyInfo home,
+    CurrencyInfo foreign,
+    NumberFormat fmt,
+  ) {
+    final fromHome = row.exactSide == ExactSide.home;
+    final c = fromHome ? foreign : home;
+    final other = fromHome ? home : foreign;
+    return (
+      amount: _HomeScreenState.rowLabel(
+        c,
+        other,
+        fromHome ? row.foreignAmount : row.homeAmount,
+        fmt,
+      ),
+      code: signFor(c, other) == null ? c.code : null,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final screen = MediaQuery.sizeOf(context).width;
+    final note = row.exactSide == ExactSide.home ? home : foreign;
+    final (:amount, :code) = worth(row, home, foreign, fmt);
+    final style = _HomeScreenState.cardStyle(size)
+        .copyWith(color: scheme.onSurface);
+    return Container(
+      key: const Key('bill-card'),
+      margin: const EdgeInsets.symmetric(horizontal: _margin, vertical: 8),
+      padding: const EdgeInsets.all(_padding),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          Glint(
+            idleEvery: const Duration(seconds: 7),
+            child: BillChip(
+              currency: note,
+              value: row.exact,
+              width: _billWidth(screen),
+            ),
+          ),
+          const SizedBox(width: _gap),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '${fmt.format(row.exact)} ${note.code} '
+                    '${row.isExact ? '=' : '≈'}',
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
-                  SizedBox(
-                    key: const Key('row-symbol'),
-                    width: _HomeScreenState._centreWidth,
-                    child: Glint(
-                      trigger: glintKey,
-                      onAppear: false,
-                      strength: 0.7,
-                      child: Text(
-                        row.isExact ? '=' : '≈',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: layout.size,
-                          fontWeight: FontWeight.w800,
-                          color: scheme.primary,
+                ),
+                Glint(
+                  trigger: glintKey,
+                  onAppear: false,
+                  strength: 0.7,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Flexible(
+                        child: _FadingNumber(
+                          amount,
+                          style: style,
+                          align: TextAlign.left,
                         ),
                       ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Padding(
-                        padding: const EdgeInsets.only(
-                          left: _HomeScreenState._colGap,
-                        ),
-                        child: SizedBox(
-                          key: const Key('num-right'),
-                          width: layout.rightWidth,
-                          child: number(
-                            foreignText,
-                            foreignStyle,
-                            TextAlign.right,
+                      if (code != null)
+                        Text(
+                          ' $code',
+                          maxLines: 1,
+                          style: style.copyWith(
+                            fontSize: size * codeScale,
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
-                      ),
-                    ),
+                    ],
                   ),
-                ],
-              ),
-            ],
-          );
-        },
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
