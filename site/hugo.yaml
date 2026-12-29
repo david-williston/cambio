@@ -32,8 +32,8 @@ params:
   label:
     text: Cambio
     icon: cambio-icon-64.png
-    iconHeight: 28
-    iconWidth: 28
+    iconHeight: 40
+    iconWidth: 40
   assets:
     theme_color: "#2E7D5B"
     favicon: favicon.ico
@@ -47,6 +47,7 @@ languages:
     locale: en
     weight: 1
     params:
+      tagline: currency converter
       description: "Feel the price, not the math. A currency converter for travellers."
     menu:
       main:
@@ -58,6 +59,7 @@ languages:
     locale: es
     weight: 2
     params:
+      tagline: conversor de monedas
       description: "Siente el precio, no las cuentas. Un conversor de monedas para viajeros."
     menu:
       main:

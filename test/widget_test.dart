@@ -1081,6 +1081,14 @@ void main() {
       tester.widget<Text>(name).style!.fontSize,
       greaterThan(tester.widget<Text>(code).style!.fontSize!),
     );
+    // What it is, underneath and as wide as the name.
+    final tagline = tester.getRect(find.text('currency converter'));
+    expect(tagline.top, greaterThan(tester.getCenter(name).dy));
+    expect(tagline.left, tester.getTopLeft(name).dx);
+    expect(
+      tagline.width,
+      moreOrLessEquals(tester.getSize(name).width, epsilon: 3),
+    );
     final version = tester.getRect(find.byKey(const Key('brand-version')));
     expect(version.right, moreOrLessEquals(340, epsilon: 1));
     expect(version.left - tester.getTopRight(name).dx, greaterThan(40));

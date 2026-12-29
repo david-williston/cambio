@@ -1502,7 +1502,7 @@ class _VersionLabel extends StatelessWidget {
   }
 }
 
-/// The logo and the name over the left currency, and the version on its own over
+/// The logo and the name, with what it is underneath, over the left currency, and the version on its own over
 /// the right one, on a button that checks for a newer one. A tap on the
 /// name, or on "Update available", opens Cambio's website.
 class _Brand extends StatelessWidget {
@@ -1562,11 +1562,34 @@ class _Brand extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Text(
-                    Strings.appName,
-                    textScaler: MediaQuery.textScalerOf(context)
-                        .clamp(maxScaleFactor: 1.2),
-                    style: _HomeScreenState._head.copyWith(fontSize: 34),
+                  MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.2,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          Strings.appName,
+                          style: _HomeScreenState._head.copyWith(
+                            fontSize: 32,
+                            height: 0.95,
+                          ),
+                        ),
+                        // Sized to be as wide as the name.
+                        Text(
+                          Strings.tagline,
+                          style: TextStyle(
+                            fontSize: 13.4,
+                            height: 1.1,
+                            letterSpacing: -0.13,
+                            fontWeight: FontWeight.w800,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),

@@ -4,6 +4,7 @@ class Strings {
   static const flipAll = 'show every amount exact or rounded';
   static const appName = 'Cambio';
   static const siteUrl = 'https://david-williston.github.io/cambio/';
+  static const tagline = 'currency converter';
   static const openSite = 'open the Cambio website';
   static const updateAvailable = 'Update available';
   static const checkForUpdate = 'Check for an update';
