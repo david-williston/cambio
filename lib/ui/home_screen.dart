@@ -40,6 +40,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   String digits = '';
   bool padOpen = false;
 
+  /// How long the calculator takes to slide up or down.
+  static const _padSlide = Duration(milliseconds: 260);
+
   static const _maxDigits = 12;
   static const _maxValue = 999999999999;
 
@@ -184,27 +187,46 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final fmt = NumberFormat.decimalPattern(locale);
     final rows = buildRows(home: home, foreign: foreign, rate: rate);
     final listLayout = _layoutFor(context, rows, fmt, locale);
+    final padSlide = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : _padSlide;
     return Scaffold(
-      floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
-      floatingActionButton: padOpen
-          ? null
-          : FloatingActionButton(
-              tooltip: Strings.openCalculator,
-              // Opens on the right-hand (foreign) amount, the one you read
-              // off price tags; a home amount carries across converted.
-              onPressed: () => setState(() {
-                if (activeHome && digits.isNotEmpty) {
-                  final v = convertWhole(
-                    int.parse(digits),
-                    _rateFor(home.code, foreign.code),
-                  );
-                  digits = v <= 0 ? '' : '${v < _maxValue ? v : _maxValue}';
-                }
-                activeHome = false;
-                padOpen = true;
-              }),
-              child: const Icon(Icons.calculate_outlined),
-            ),
+      // Centred, it covers only the "=" / "≈" column, never a number.
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: AnimatedSwitcher(
+        duration: padSlide,
+        child: padOpen
+            ? const SizedBox.shrink()
+            : SizedBox.square(
+                // Without a key the two boxes count as one, and nothing fades.
+                key: const Key('open-calculator'),
+                dimension: 80,
+                child: FloatingActionButton(
+                  heroTag: null,
+                  tooltip: Strings.openCalculator,
+                  // Solid and dark: it has to stand out over the pale list.
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  // Opens on the right-hand (foreign) amount, the one you read
+                  // off price tags; a home amount carries across converted.
+                  onPressed: () => setState(() {
+                    if (activeHome && digits.isNotEmpty) {
+                      final v = convertWhole(
+                        int.parse(digits),
+                        _rateFor(home.code, foreign.code),
+                      );
+                      digits = v <= 0 ? '' : '${v < _maxValue ? v : _maxValue}';
+                    }
+                    activeHome = false;
+                    padOpen = true;
+                  }),
+                  child: const Icon(Icons.calculate_outlined, size: 44),
+                ),
+              ),
+      ),
       appBar: AppBar(
         toolbarHeight: 76,
         centerTitle: true,
@@ -302,7 +324,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
           // Closed, the calculator is just the round button; the list gets
           // the whole screen.
-          if (padOpen) _calculator(fmt, listLayout.size),
+          // Opening slides the panel up from the bottom edge: its top part
+          // takes up space first, the rest is still below the screen.
+          TweenAnimationBuilder<double>(
+            tween: Tween(end: padOpen ? 1 : 0),
+            duration: padSlide,
+            curve: Curves.easeOutCubic,
+            builder: (_, t, panel) => t == 0
+                ? const SizedBox.shrink()
+                : Align(
+                    key: const Key('calculator'),
+                    alignment: Alignment.topCenter,
+                    heightFactor: t,
+                    child: panel,
+                  ),
+            child: _calculator(fmt, listLayout.size),
+          ),
         ],
       ),
     );
@@ -446,12 +483,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
           decoration: BoxDecoration(
-            color: isActive && padOpen
+            color: isActive
                 ? scheme.primaryContainer
                 : scheme.surfaceContainerHighest,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: isActive && padOpen ? scheme.primary : Colors.transparent,
+              color: isActive ? scheme.primary : Colors.transparent,
               width: 2,
             ),
           ),
@@ -529,24 +566,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       ],
                     ),
                   ),
-                  if (padOpen)
-                    IconButton(
-                      tooltip: Strings.hidePad,
-                      onPressed: () => setState(() => padOpen = false),
-                      icon: const Icon(Icons.keyboard_arrow_down),
-                    ),
+                  IconButton(
+                    tooltip: Strings.hidePad,
+                    onPressed: () => setState(() => padOpen = false),
+                    icon: const Icon(Icons.keyboard_arrow_down),
+                  ),
                 ],
               ),
-              if (padOpen) ...[
-                const SizedBox(height: 6),
-                NumberPad(
-                  onDigit: _digit,
-                  onBackspace: _backspace,
-                  onClear: () => setState(() => digits = ''),
-                  onNext: () => setState(() => padOpen = false),
-                  nextLabel: Strings.done,
-                ),
-              ],
+              const SizedBox(height: 6),
+              NumberPad(
+                onDigit: _digit,
+                onBackspace: _backspace,
+                onClear: () => setState(() => digits = ''),
+                onNext: () => setState(() => padOpen = false),
+                nextLabel: Strings.done,
+              ),
             ],
           ),
         ),
@@ -900,7 +934,8 @@ class _VersionLabel extends StatelessWidget {
         final scheme = Theme.of(context).colorScheme;
         final small = Theme.of(context).textTheme.bodySmall;
         return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          // Room below for the calculator button, so it covers nothing here.
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 112),
           child: Column(
             children: [
               Wrap(

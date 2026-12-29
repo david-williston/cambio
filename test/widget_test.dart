@@ -456,4 +456,76 @@ void main() {
     );
     expect(await CurrencyChoice.loadRecent(), ['USD', 'ETB', 'MXN', 'JPY']);
   });
+
+  testWidgets('the calculator slides up and back down', (tester) async {
+    await tester.pumpWidget(offlineApp());
+    await tester.pump();
+    final panel = find.byKey(const Key('calculator'));
+    double height() => tester.getSize(panel).height;
+    expect(panel, findsNothing);
+
+    await tester.tap(find.byTooltip('Calculator'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final early = height();
+    await tester.pump(const Duration(milliseconds: 400));
+    final full = height();
+    expect(early, greaterThan(0));
+    expect(early, lessThan(full));
+    await tester.pump();
+    expect(find.byTooltip('Calculator'), findsNothing);
+
+    await tester.tap(find.byTooltip('Hide keypad'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(height(), lessThan(full));
+    // The round button fades back in meanwhile.
+    final fade = tester.widget<FadeTransition>(
+      find
+          .ancestor(
+            of: find.byKey(const Key('open-calculator')),
+            matching: find.byType(FadeTransition),
+          )
+          .first,
+    );
+    expect(fade.opacity.value, inExclusiveRange(0, 1));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(panel, findsNothing);
+    expect(find.byTooltip('Calculator'), findsOneWidget);
+  });
+
+  testWidgets('the calculator button sits between the number columns', (
+    tester,
+  ) async {
+    reduceMotion(tester);
+    tester.view.physicalSize = const Size(1080, 2424);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(offlineApp());
+    await tester.pumpAndSettle();
+    final button = tester.getRect(find.byKey(const Key('open-calculator')));
+    final left = tester.getRect(find.byKey(const Key('num-left')).first);
+    final right = tester.getRect(find.byKey(const Key('num-right')).first);
+    expect(button.left, greaterThanOrEqualTo(left.right));
+    expect(button.right, lessThanOrEqualTo(right.left));
+
+    // At the very end of the list, it covers nothing.
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('app-version')),
+      600,
+      scrollable: find
+          .descendant(
+            of: find.byType(RefreshIndicator),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.drag(find.byType(RefreshIndicator), const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.byKey(const Key('app-version'))).bottom,
+      lessThanOrEqualTo(button.top),
+    );
+  });
 }
