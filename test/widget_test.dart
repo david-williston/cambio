@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:cambio/data/currencies.dart';
 import 'package:cambio/data/rate_repository.dart';
+import 'package:cambio/data/update_check.dart';
 import 'package:cambio/logic/currency_choice.dart';
 import 'package:cambio/main.dart';
 import 'package:cambio/ui/bill_chip.dart';
@@ -20,9 +21,17 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Always offline: the app shows the bundled 110 rate.
-CambioApp offlineApp() => CambioApp(
+CambioApp offlineApp({String? siteVersion}) => CambioApp(
   repository: RateRepository(
     client: MockClient((_) async => throw http.ClientException('offline')),
+  ),
+  // The version the website has; none is offline here too.
+  updates: UpdateCheck(
+    client: MockClient(
+      (_) async => siteVersion == null
+          ? throw http.ClientException('offline')
+          : http.Response('{"version":"$siteVersion"}', 200),
+    ),
   ),
 );
 
@@ -939,6 +948,44 @@ void main() {
     // Two between the prices and one at the end.
     expect(find.text('straycats.love'), findsNWidgets(3));
     expect(find.text('From the maker of Cambio'), findsNWidgets(3));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the version shows by the name, or Update when there is one', (
+    tester,
+  ) async {
+    reduceMotion(tester);
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    final opened = <Object?>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'launch') opened.add((call.arguments as Map)['url']);
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final number = find.byKey(const Key('brand-version'));
+    final update = find.byKey(const Key('update'));
+
+    // This app is 0.1.0. Offline, or up to date: just the number.
+    for (final site in [null, '0.1.0']) {
+      await tester.pumpWidget(offlineApp(siteVersion: site));
+      await tester.pump();
+      await tester.pump();
+      expect(tester.widget<Text>(number).data, '0.1.0');
+      expect(update, findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    }
+
+    await tester.pumpWidget(offlineApp(siteVersion: '0.2.0'));
+    await tester.pump();
+    await tester.pump();
+    expect(number, findsNothing);
+    await tester.tap(update);
+    await tester.pump();
+    expect(opened, ['https://david-williston.github.io/cambio/']);
     expect(tester.takeException(), isNull);
   });
 

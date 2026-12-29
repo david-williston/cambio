@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'data/rate_repository.dart';
+import 'data/update_check.dart';
 import 'fonts.dart';
 import 'logic/rate_controller.dart';
 import 'strings.dart';
@@ -15,10 +16,13 @@ void main() {
 }
 
 class CambioApp extends StatefulWidget {
-  const CambioApp({super.key, this.repository});
+  const CambioApp({super.key, this.repository, this.updates});
 
   /// Injectable for tests; defaults to the live ExchangeRate-API source.
   final RateRepository? repository;
+
+  /// Injectable for tests; defaults to asking Cambio's website.
+  final UpdateCheck? updates;
 
   @override
   State<CambioApp> createState() => _CambioAppState();
@@ -53,6 +57,6 @@ class _CambioAppState extends State<CambioApp> {
       fontFamilyFallback: kIsWeb ? const ['Cambio Flags'] : null,
     ),
     builder: kIsWeb ? (_, child) => PhoneColumn(child: child!) : null,
-    home: HomeScreen(rates: _rates),
+    home: HomeScreen(rates: _rates, updates: widget.updates ?? UpdateCheck()),
   );
 }

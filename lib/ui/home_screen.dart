@@ -9,6 +9,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/currencies.dart';
+import '../data/update_check.dart';
 import '../logic/currency_choice.dart';
 import '../logic/feedback.dart';
 import '../logic/rate_controller.dart';
@@ -22,7 +23,9 @@ import 'number_pad.dart';
 import 'rate_ticker.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.rates});
+  const HomeScreen({super.key, required this.rates, required this.updates});
+
+  final UpdateCheck updates;
 
   final RateController rates;
 
@@ -66,6 +69,21 @@ class _HomeScreenState extends State<HomeScreen>
     _rates.addListener(_onRates);
     _rates.start();
     _loadChoice();
+    _checkVersion();
+  }
+
+  /// This app's version, and whether the website has a newer one.
+  String _version = '';
+  bool _outdated = false;
+
+  Future<void> _checkVersion() async {
+    final version = (await PackageInfo.fromPlatform()).version;
+    if (!mounted) return;
+    setState(() => _version = version);
+    // In a browser the page is always the newest one.
+    if (kIsWeb) return;
+    final outdated = await widget.updates.isNewerThan(version);
+    if (mounted && outdated) setState(() => _outdated = true);
   }
 
   Future<void> _loadChoice() async {
@@ -626,7 +644,7 @@ class _HomeScreenState extends State<HomeScreen>
           builder: (_, t, _) => Column(
             children: [
               // Always there, the calculator included, so the name sticks.
-              const _Brand(),
+              _Brand(version: _version, outdated: _outdated),
               ClipRect(
                 child: Align(
                   alignment: Alignment.bottomCenter,
@@ -1445,55 +1463,102 @@ class _VersionLabel extends StatelessWidget {
   }
 }
 
-/// The logo and the name, centred and as big as the currency codes. A tap opens
-/// Cambio's website.
+/// The logo and the name, centred and as big as the currency codes, with the
+/// version beside them, or an Update button when the website has a newer one. A
+/// tap opens Cambio's website.
 class _Brand extends StatelessWidget {
-  const _Brand();
+  const _Brand({required this.version, required this.outdated});
+
+  final String version;
+  final bool outdated;
 
   static const _height = 56.0;
+
+  static void _openSite() => launchUrl(
+    Uri.parse(Strings.siteUrl),
+    mode: LaunchMode.externalApplication,
+  );
 
   @override
   Widget build(BuildContext context) => SizedBox(
     key: const Key('brand'),
     height: _height,
-    child: Center(
-      child: Semantics(
-        link: true,
-        header: true,
-        onTapHint: Strings.openSite,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: () => launchUrl(
-            Uri.parse(Strings.siteUrl),
-            mode: LaunchMode.externalApplication,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: Image.asset(
-                    'assets/brand/cambio-icon.png',
-                    width: 40,
-                    height: 40,
-                    filterQuality: FilterQuality.medium,
-                    excludeFromSemantics: true,
+    child: Row(
+      children: [
+        // As wide as the other side, so the name stays centred.
+        const Spacer(),
+        Semantics(
+          link: true,
+          header: true,
+          onTapHint: Strings.openSite,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: _openSite,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.asset(
+                      'assets/brand/cambio-icon.png',
+                      width: 40,
+                      height: 40,
+                      filterQuality: FilterQuality.medium,
+                      excludeFromSemantics: true,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Text(
-                  Strings.appName,
-                  textScaler: MediaQuery.textScalerOf(context)
-                      .clamp(maxScaleFactor: 1.2),
-                  style: _HomeScreenState._head,
-                ),
-              ],
+                  const SizedBox(width: 12),
+                  Text(
+                    Strings.appName,
+                    textScaler: MediaQuery.textScalerOf(context)
+                        .clamp(maxScaleFactor: 1.2),
+                    style: _HomeScreenState._head,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: outdated ? _update(context) : _number(context),
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _number(BuildContext context) => Text(
+    version,
+    key: const Key('brand-version'),
+    style: TextStyle(
+      fontSize: 14,
+      fontWeight: FontWeight.w700,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    ),
+  );
+
+  Widget _update(BuildContext context) => FilledButton(
+    key: const Key('update'),
+    onPressed: _openSite,
+    style: FilledButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      minimumSize: const Size(0, 36),
+      textStyle: const TextStyle(
+        fontFamily: 'Nunito',
+        fontSize: 15,
+        fontWeight: FontWeight.w800,
       ),
     ),
+    child: const Text(Strings.update),
   );
 }
