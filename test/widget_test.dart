@@ -217,12 +217,12 @@ void main() {
       await tester.tap(find.byTooltip('Done'));
       await tester.pump(const Duration(seconds: 1));
       await tester.dragUntilVisible(
-        find.text('From the maker of Cambio'),
+        find.byKey(const Key('end-card')),
         find.byType(ListView),
         const Offset(0, -400),
       );
       await tester.pump();
-      expect(find.text('From the maker of Cambio'), findsOneWidget);
+      expect(find.byKey(const Key('end-card')), findsOneWidget);
       expect(find.text('straycats.love'), findsWidgets);
       await tester.dragUntilVisible(
         find.byKey(const Key('app-version')),
@@ -874,6 +874,21 @@ void main() {
       expect(onLeft, code == 'CAD', reason: code);
     }
     expect(notes, {'CAD', 'MXN'});
+  });
+
+  testWidgets('every Stray Cats card says it is from the maker', (
+    tester,
+  ) async {
+    reduceMotion(tester);
+    tester.view.physicalSize = const Size(360, 9000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(offlineApp());
+    await tester.pump();
+    // Two between the prices and one at the end.
+    expect(find.text('straycats.love'), findsNWidgets(3));
+    expect(find.text('From the maker of Cambio'), findsNWidgets(3));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets("a tap on the name opens Cambio's website", (tester) async {

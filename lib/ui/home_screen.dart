@@ -1251,7 +1251,19 @@ class _StrayCatsCard extends StatelessWidget {
       Strings.adName,
       style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
     );
+    // Says why the card is there, between the prices or at the end.
+    final maker = Text(
+      Strings.adMaker,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
+        color: scheme.onSurface.withValues(alpha: 0.7),
+      ),
+    );
     return Padding(
+      key: compact ? null : const Key('end-card'),
       padding: compact
           ? const EdgeInsets.symmetric(horizontal: 16, vertical: 6)
           : const EdgeInsets.fromLTRB(16, 24, 16, 24),
@@ -1278,6 +1290,7 @@ class _StrayCatsCard extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            maker,
                             name,
                             Text(
                               Strings.adTagline,
@@ -1292,10 +1305,7 @@ class _StrayCatsCard extends StatelessWidget {
                   )
                 : Column(
                     children: [
-                      Text(
-                        Strings.adMaker,
-                        style: TextStyle(fontSize: 11, color: muted),
-                      ),
+                      maker,
                       const SizedBox(height: 8),
                       logo,
                       const SizedBox(height: 8),
