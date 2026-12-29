@@ -1,6 +1,7 @@
 ---
 title: "Cambio"
-description: "Feel the price, not the math."
+searchTitle: "Cambio: free currency converter and calculator"
+description: "Free currency converter and calculator for travellers. See everyday prices and real banknotes in your own money, with no sign-up."
 badge: "100% free and open source"
 heroTitle: "Feel the price, not the math"
 heroLead: "¥3,000 for lunch: a steal or a splurge? **Cambio** tells you at a glance. Scroll everyday prices and real banknotes side by side with your own money, and after a day or two you'll just know. Tap when you want it to the cent. No sign-up, nothing to pay, ready before the waiter comes back."

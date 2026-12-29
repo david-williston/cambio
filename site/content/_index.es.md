@@ -1,6 +1,7 @@
 ---
 title: "Cambio"
-description: "Siente el precio, no las cuentas."
+searchTitle: "Cambio: conversor y calculadora de monedas gratis"
+description: "Conversor y calculadora de monedas gratis para viajeros. Mira precios de todos los días y billetes reales en tu propio dinero, sin registro."
 badge: "100 % gratis y de código abierto"
 heroTitle: "Siente el precio, no las cuentas"
 heroLead: "¥3.000 por un almuerzo: ¿ganga o capricho? **Cambio** te lo dice de un vistazo. Recorre precios de todos los días y billetes reales al lado de tu propio dinero, y en un par de días lo sabrás sin pensar. Toca cuando lo quieras con centavos. Sin registro, sin pagar nada, y listo antes de que vuelva el mesero."
