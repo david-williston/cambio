@@ -876,6 +876,57 @@ void main() {
     expect(notes, {'CAD', 'MXN'});
   });
 
+  testWidgets('the currency list drops down from the tapped code', (
+    tester,
+  ) async {
+    reduceMotion(tester, on: false);
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(offlineApp());
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final list = find.byKey(const Key('currency-list'));
+
+    for (final (side, onLeft) in [('home', true), ('foreign', false)]) {
+      final code = find.byKey(Key('code-$side'));
+      final before = tester.getRect(code);
+      await tester.tap(code);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      final opening = tester.getRect(list);
+      await tester.pump(const Duration(seconds: 1));
+      final open = tester.getRect(list);
+      // Its top stays right under the code while it grows downwards.
+      expect(opening.top, moreOrLessEquals(before.bottom, epsilon: 1));
+      expect(open.top, opening.top);
+      expect(opening.height, lessThan(open.height));
+      expect(open.bottom, lessThanOrEqualTo(915));
+      expect(tester.getRect(code), before);
+      // On the side that was tapped.
+      expect(open.center.dx < 206, onLeft);
+
+      // A tap beside it closes it, with nothing changed.
+      await tester.tapAt(Offset(onLeft ? 400 : 12, 880));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(list, findsNothing);
+      expect(tester.getRect(code), before);
+    }
+
+    // A short screen scrolls to the last currency.
+    tester.view.physicalSize = const Size(360, 480);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byKey(const Key('code-home')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.getRect(list).bottom, lessThanOrEqualTo(480));
+    await tester.drag(list, const Offset(0, -600));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const Key('pick-VND')).hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('every Stray Cats card says it is from the maker', (
     tester,
   ) async {

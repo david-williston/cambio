@@ -206,17 +206,25 @@ class _HomeScreenState extends State<HomeScreen>
 
   /// Opens the currency sheet for one side. Picking the other side's
   /// currency swaps the sides. Never fetches: one fetch covers every pair.
-  Future<void> _pick({required bool left}) async {
+  /// The side whose currency list is open: left, right or neither.
+  bool? _picking;
+
+  Future<void> _pick(BuildContext code, {required bool left}) async {
     final current = left ? home : foreign;
     final other = left ? foreign : home;
+    setState(() => _picking = left);
     final c = await pickCurrency(
       context,
+      anchor: code,
+      left: left,
       title: left ? Strings.pickHome : Strings.pickForeign,
       current: current,
       other: other,
       recent: _recent.take(CurrencyChoice.maxRecent).toList(),
     );
-    if (!mounted || c == null || c.code == current.code) return;
+    if (!mounted) return;
+    setState(() => _picking = null);
+    if (c == null || c.code == current.code) return;
     _remember(c);
     if (c.code == other.code) return _swap();
     setState(() {
@@ -242,22 +250,31 @@ class _HomeScreenState extends State<HomeScreen>
     CurrencyChoice.save(home, foreign);
   }
 
-  Widget _codeLabel(CurrencyInfo c, {required bool left}) => InkWell(
-    key: Key(left ? 'code-home' : 'code-foreign'),
-    onTap: () => _pick(left: left),
-    borderRadius: BorderRadius.circular(8),
-    child: Tooltip(
-      message: Strings.changeCurrency,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(c.code, style: _head),
-              const Icon(Icons.expand_more, size: 26),
-            ],
+  Widget _codeLabel(CurrencyInfo c, {required bool left}) => Builder(
+    builder: (code) => InkWell(
+      key: Key(left ? 'code-home' : 'code-foreign'),
+      onTap: () => _pick(code, left: left),
+      borderRadius: BorderRadius.circular(8),
+      child: Tooltip(
+        message: Strings.changeCurrency,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(c.code, style: _head),
+                // Points up while its list is open below.
+                AnimatedRotation(
+                  turns: _picking == left ? 0.5 : 0,
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 200),
+                  child: const Icon(Icons.expand_more, size: 26),
+                ),
+              ],
+            ),
           ),
         ),
       ),

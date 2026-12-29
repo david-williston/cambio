@@ -18,7 +18,7 @@ flutter test
 
 Canadian dollar, US dollar, Mexican peso, Colombian peso, Brazilian real, Peruvian sol, euro,
 Ethiopian birr, Japanese yen and Vietnamese dong. Tap either currency code in the header (it has a small
-chevron) to pick from a sheet sorted by name; picking the other side's currency swaps the two,
+chevron) to pick from the list that drops down, sorted by name with the last four used on top; picking the other side's currency swaps the two,
 as does the swap button. The pair is remembered (`shared_preferences`).
 
 Every number has its currency's plain sign ($, ¥, €, R$, ₫); each currency keeps to its own
