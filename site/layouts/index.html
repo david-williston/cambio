@@ -15,7 +15,6 @@
       <a class="cb-version" href="{{ "whats-new/" | relLangURL }}" title="{{ $p.whatsNewLabel }}">v{{ .Site.Params.appVersion }} · {{ $p.whatsNewLabel }}</a>
       <a class="cb-btn cb-btn-alt" href="{{ .Site.Params.githubURL }}" rel="noopener">{{ $p.codeBtn }} →</a>
       <a class="cb-btn cb-btn-alt" href="{{ "privacy/" | relLangURL }}">{{ $p.privacyBtn }}</a>
-      <p class="cb-note">{{ $p.heroNote }}</p>
     </div>
     {{- with index $p.shots 0 }}
     <figure class="cb-phone cb-phone-hero"><img src="{{ .src | relURL }}" alt="{{ .alt }}"></figure>
@@ -25,11 +24,106 @@
   <section class="cb-features">
     <h2>{{ $p.howTitle }}</h2>
     <p class="cb-sub">{{ $p.howSub }}</p>
-    <div class="cb-grid3">
-      {{- range $p.features }}
-      <div class="cb-feat"><span>{{ .icon }}</span><h3>{{ .title }}</h3><p>{{ .body | markdownify }}</p></div>
-      {{- end }}
+    {{- $c := $p.cards }}
+    <div class="cb-bento">
+
+      <div class="cb-card cb-w3">
+        <div class="cb-pic cb-flip" data-exact="false">
+          {{- with $c.exact }}
+          <div class="cb-switch" role="group" aria-label="{{ .group }}">
+            <button type="button" data-set="false" aria-pressed="true"><b aria-hidden="true">≈</b> {{ .round }}</button>
+            <button type="button" data-set="true" aria-pressed="false"><b aria-hidden="true">=</b> {{ .precise }}</button>
+          </div>
+          {{- range .rows }}
+          <div class="cb-row">
+            <span class="cb-num cb-left"><span class="cb-r">{{ .round }}</span><span class="cb-e">{{ .exact }}</span></span>
+            <span class="cb-sign"><span class="cb-r">≈</span><span class="cb-e">=</span></span>
+            <span class="cb-num">{{ .other }}</span>
+          </div>
+          {{- end }}
+          {{- end }}
+        </div>
+        <h3>{{ $c.exact.title }}</h3><p>{{ $c.exact.body | markdownify }}</p>
+      </div>
+
+      <div class="cb-card cb-w3">
+        <div class="cb-pic cb-notes">
+          {{- range $c.notes.items }}
+          <div class="cb-row">
+            <span class="cb-num cb-left">{{ .home }}</span><span class="cb-sign">≈</span>
+            <span class="cb-bill"><img src="{{ .img | relURL }}" alt="{{ .alt }}" loading="lazy"><b aria-hidden="true">{{ .value }}</b></span>
+          </div>
+          {{- end }}
+        </div>
+        <h3>{{ $c.notes.title }}</h3><p>{{ $c.notes.body | markdownify }}</p>
+      </div>
+
+      <div class="cb-card cb-w2">
+        <div class="cb-pic cb-calc">
+          <div class="cb-screen"><small>JPY</small>{{ $c.calculator.typed }}</div>
+          <div class="cb-screen cb-answer"><small>CAD</small>{{ $c.calculator.answer }}</div>
+          <div class="cb-keys" aria-hidden="true"><i>+</i><i>−</i><i>×</i><i>÷</i><i class="cb-on">≈</i><i>=</i></div>
+        </div>
+        <h3>{{ $c.calculator.title }}</h3><p>{{ $c.calculator.body | markdownify }}</p>
+      </div>
+
+      <div class="cb-card cb-w2">
+        <div class="cb-pic cb-tick" aria-hidden="true">
+          {{- $rates := slice (slice "🇯🇵" "JPY 113.3") (slice "🇲🇽" "MXN 13.86") (slice "🇪🇺" "EUR 0.652") (slice "🇻🇳" "VND 18,097") }}
+          {{- range $line := slice 0 1 }}
+          <div class="cb-lane{{ if $line }} cb-lane-back{{ end }}">
+            {{- range seq 4 }}{{ range $i, $r := $rates }}<span{{ if eq $i (mul $line 2) }} class="cb-on"{{ end }}>{{ index $r 0 }} {{ index $r 1 }}</span>{{ end }}{{ end -}}
+          </div>
+          {{- end }}
+        </div>
+        <h3>{{ $c.ticker.title }}</h3><p>{{ $c.ticker.body | markdownify }}</p>
+      </div>
+
+      <div class="cb-card cb-w2">
+        <div class="cb-pic cb-big" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="76" height="76" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M40 20A17 17 0 0 0 10 14L6 18"/><path d="M6 8v10h10"/><path d="M8 28a17 17 0 0 0 30 6l4-4"/><path d="M42 40V30H32"/></svg>
+          <strong>{{ $c.rates.big }}</strong>
+        </div>
+        <h3>{{ $c.rates.title }}</h3><p>{{ $c.rates.body | markdownify }}</p>
+      </div>
+
+      <div class="cb-card cb-w4">
+        <ul class="cb-pic cb-flags">
+          {{- range slice "🇨🇦 CAD" "🇺🇸 USD" "🇲🇽 MXN" "🇨🇴 COP" "🇧🇷 BRL" "🇵🇪 PEN" "🇪🇺 EUR" "🇪🇹 ETB" "🇯🇵 JPY" "🇻🇳 VND" }}
+          <li>{{ . }}</li>
+          {{- end }}
+          <li class="cb-next" aria-hidden="true">+ ?</li>
+        </ul>
+        <h3>{{ $c.currencies.title }}</h3><p>{{ $c.currencies.body | markdownify }}</p>
+        <a class="cb-btn" href="{{ printf "%s/issues/new?%s" .Site.Params.githubURL (querify "template" "idea.yml" "title" $c.currencies.issueTitle) | safeURL }}" rel="noopener">{{ $c.currencies.button }} →</a>
+      </div>
+
+      <div class="cb-card cb-w2">
+        <div class="cb-pic cb-big" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="76" height="76" fill="currentColor"><path d="M21 16v-2l-8-5V3.500a1.500 1.500 0 0 0-3 0V9l-8 5v2l8-2.500V19l-2 1.500V22l3.500-1 3.500 1v-1.500L13 19v-5.500z"/></svg>
+          <strong>{{ $c.offline.big }}</strong>
+        </div>
+        <h3>{{ $c.offline.title }}</h3><p>{{ $c.offline.body | markdownify }}</p>
+      </div>
+
     </div>
+    <script>
+      // Round or exact: flips by itself a few times, until someone picks one.
+      (() => {
+        const pic = document.querySelector('.cb-flip'), keys = pic.querySelectorAll('button');
+        const set = v => { pic.dataset.exact = v; keys.forEach(k => k.setAttribute('aria-pressed', k.dataset.set === v)); };
+        let timer, picked = false; const stop = () => clearInterval(timer);
+        keys.forEach(k => k.addEventListener('click', () => { picked = true; stop(); set(k.dataset.set); }));
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        new IntersectionObserver((e, seen) => {
+          if (!e[0].isIntersecting) return;
+          seen.disconnect();
+          if (picked) return;
+          let left = 4;
+          timer = setInterval(() => { set(pic.dataset.exact === 'true' ? 'false' : 'true'); if (!--left) stop(); }, 1800);
+        }, { threshold: .6 }).observe(pic);
+      })();
+    </script>
   </section>
 
   <section class="cb-band">
@@ -47,8 +141,8 @@
   <section class="cb-more">
     <h2>{{ $p.moreTitle }}</h2>
     <p class="cb-sub">{{ $p.moreSub }}</p>
-    <div class="cb-grid3">
-      {{- range where hugo.Data.projects "flagship" "ne" true }}
+    <div class="cb-grid2">
+      {{- range hugo.Data.projects }}
       {{- $t := index . $.Lang }}
       <a class="cb-proj" href="{{ .href }}?ref=cambio-site" rel="noopener">
         <span class="cb-proj-logo"><img src="{{ strings.TrimPrefix "/" .img | relURL }}" alt="{{ $t.alt }}" loading="lazy"></span>

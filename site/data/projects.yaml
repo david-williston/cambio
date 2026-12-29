@@ -1,7 +1,5 @@
-# Other projects from the same maker. The home page grid skips flagship entries (Stray Cats has its own banner);
-# the footer lists them all. Links get ?ref=cambio-site appended by the layouts. Logos are shown whole on a white tile.
+# Other projects from the same maker, in the order the home page and the footer list them. Links get ?ref=cambio-site appended by the layouts. Logos are shown whole on a white tile.
 - id: straycats
-  flagship: true
   href: https://straycats.love/
   img: /images/projects/straycats.webp
   en:

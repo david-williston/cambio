@@ -2,7 +2,7 @@
 
 Cambio is a "feel the price" currency converter for travellers. Instead of exact figures it
 shows a scrolling list of round price tags and banknotes in the foreign currency next to
-their rough value at home (whole numbers only, no cents), plus a small calculator for
+their rough value at home (whole numbers; tap a row for the exact amount), plus a small calculator for
 anything outside the list.
 
 ## Run
@@ -17,7 +17,7 @@ flutter test
 ## Currencies
 
 Canadian dollar, US dollar, Mexican peso, Colombian peso, Brazilian real, Peruvian sol, euro,
-Ethiopian birr and Japanese yen. Tap either currency code in the header (it has a small
+Ethiopian birr, Japanese yen and Vietnamese dong. Tap either currency code in the header (it has a small
 chevron) to pick from a sheet sorted by name; picking the other side's currency swaps the two,
 as does the swap button. The pair is remembered (`shared_preferences`).
 
@@ -55,7 +55,7 @@ client and clock) and `lib/logic/rate_controller.dart` (a `ChangeNotifier` for t
 
 ## Website
 
-The project site (Hugo + PaperMod, English and Spanish) lives in `site/` and is published to GitHub Pages at https://david-williston.github.io/cambio/. Build it locally with `hugo --source site --minify` (clone with `--recurse-submodules` for the theme).
+The project site ([Hugo](https://gohugo.io) + [PaperMod](https://github.com/adityatelange/hugo-PaperMod), English and Spanish) lives in `site/` and is published to GitHub Pages at https://david-williston.github.io/cambio/. Build it locally with `hugo --source site --minify` (clone with `--recurse-submodules` for the theme).
 
 ### Web version
 
