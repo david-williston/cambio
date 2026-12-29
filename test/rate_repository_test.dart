@@ -230,15 +230,15 @@ void main() {
     final date = '$day Nov';
     expect(
       rateProvenance(s, clock.add(const Duration(hours: 11))),
-      'ExchangeRate-API · $date',
+      'Rates from ExchangeRate-API · $date',
     );
     expect(
       rateProvenance(s, DateTime(2026, 11, 29, 1)),
-      'ExchangeRate-API · $date · saved 13 hours ago',
+      'Rates from ExchangeRate-API · $date · saved 13 hours ago',
     );
     expect(
       rateProvenance(s, clock.add(const Duration(days: 3))),
-      'ExchangeRate-API · $date · saved 3 days ago',
+      'Rates from ExchangeRate-API · $date · saved 3 days ago',
     );
   });
 

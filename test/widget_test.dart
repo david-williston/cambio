@@ -458,7 +458,8 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('ticker-static')), findsOneWidget);
     expect(find.byKey(const Key('tick-CAD')), findsNothing);
-    expect(find.text('Approximate rates (offline)'), findsOneWidget);
+    // Nine other currencies, with the note after every third.
+    expect(find.text('Approximate rates (offline)'), findsNWidgets(3));
     await tester.ensureVisible(find.byKey(const Key('tick-EUR')));
     await tester.tap(find.byKey(const Key('tick-EUR')));
     await tester.pump();

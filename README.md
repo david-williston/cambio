@@ -34,7 +34,7 @@ currency is that entry, its images, adding it to the `currencies` list, and runn
 
 Rates by [Exchange Rate API](https://www.exchangerate-api.com): the free, no-key open access
 endpoint `https://open.er-api.com/v6/latest/CAD`, updated once a day. Its terms require
-attribution, which is in the status line (`· ExchangeRate-API, 30 Nov`). One call (base CAD)
+attribution, which rides in the ticker after every third currency (`Rates from ExchangeRate-API · 30 Nov`). One call (base CAD)
 covers every currency; other pairs are cross rates (e.g. JPY to MXN = JPY per CAD / MXN per
 CAD).
 

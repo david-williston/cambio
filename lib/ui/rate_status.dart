@@ -5,7 +5,7 @@ import 'package:intl/intl.dart';
 import '../data/rate_repository.dart';
 import '../strings.dart';
 
-/// The tiny static line under the ticker: where the rates come from, plus
+/// The ticker's note between the currencies: where the rates come from, plus
 /// "saved N ago" when they are from an earlier local day.
 String rateProvenance(RateSnapshot s, DateTime now) {
   final at = s.fetchedAt;

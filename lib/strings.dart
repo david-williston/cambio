@@ -36,10 +36,11 @@ class Strings {
 
   static const approxOffline = 'Approximate rates (offline)';
 
-  /// "ExchangeRate-API · 30 Nov" (the attribution its terms require: "Rates
+  /// "Rates from ExchangeRate-API · 30 Nov" (the attribution its terms require: "Rates
   /// by Exchange Rate API", exchangerate-api.com).
-  static String rateSource(String date) =>
-      date.isEmpty ? 'ExchangeRate-API' : 'ExchangeRate-API · $date';
+  static String rateSource(String date) => date.isEmpty
+      ? 'Rates from ExchangeRate-API'
+      : 'Rates from ExchangeRate-API · $date';
 
   /// Spoken summary of the ticker: "Rates against CAD: JPY 111.8, up 0.3%".
   static String tickerSummary(String home, String items) =>

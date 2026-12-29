@@ -7,7 +7,8 @@ import '../strings.dart';
 import 'rate_status.dart';
 
 /// A stock-ticker strip: every currency but [home], priced against 1 [home],
-/// with the day change. Scrolls slowly and forever (one Ticker, no rebuilds
+/// with the day change, and after every third one a note of where the rates
+/// come from and when. Scrolls slowly and forever (one Ticker, no rebuilds
 /// of anything outside this widget); a static scrollable row when the system
 /// asks for reduced motion. Tapping an item calls [onSelect].
 class RateTicker extends StatefulWidget {
@@ -85,15 +86,14 @@ class _RateTickerState extends State<RateTicker>
   @override
   Widget build(BuildContext context) {
     final items = _items();
-    final scheme = Theme.of(context).colorScheme;
     final scaler = MediaQuery.textScalerOf(context);
     final height = scaler.scale(15) * 1.5 + 18 < 44
         ? 44.0
         : scaler.scale(15) * 1.5 + 18;
-    final summary = Strings.tickerSummary(
-      widget.home,
-      items.map((i) => i.spoken).join('; '),
-    );
+    final source = rateProvenance(widget.snapshot, DateTime.now());
+    final summary =
+        '${Strings.tickerSummary(widget.home, items.map((i) => i.spoken).join('; '))}'
+        '. $source';
 
     Widget tile(_Item i) => _TickerTile(
       item: i,
@@ -101,45 +101,78 @@ class _RateTickerState extends State<RateTicker>
       onTap: () => widget.onSelect(i.currency),
     );
 
+    final tiles = [
+      for (final (n, i) in items.indexed) ...[
+        tile(i),
+        if (n % _notePeriod == _notePeriod - 1) _SourceNote(source),
+      ],
+    ];
+
     final Widget strip = _reduced
         ? SingleChildScrollView(
             key: const Key('ticker-static'),
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(children: [for (final i in items) tile(i)]),
+            child: Row(children: tiles),
           )
         : ListView.builder(
             key: const Key('ticker-moving'),
             controller: _controller,
             scrollDirection: Axis.horizontal,
-            itemBuilder: (_, n) => tile(items[n % items.length]),
+            itemBuilder: (_, n) => tiles[n % tiles.length],
           );
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Semantics(
-          container: true,
-          label: summary,
-          child: RepaintBoundary(
-            child: Listener(
-              onPointerDown: (_) => _fingers++,
-              onPointerUp: (_) => _fingers = (_fingers - 1).clamp(0, 99),
-              onPointerCancel: (_) => _fingers = (_fingers - 1).clamp(0, 99),
-              child: SizedBox(height: height, child: strip),
+    return Semantics(
+      container: true,
+      label: summary,
+      child: RepaintBoundary(
+        child: Listener(
+          onPointerDown: (_) => _fingers++,
+          onPointerUp: (_) => _fingers = (_fingers - 1).clamp(0, 99),
+          onPointerCancel: (_) => _fingers = (_fingers - 1).clamp(0, 99),
+          child: SizedBox(height: height, child: strip),
+        ),
+      ),
+    );
+  }
+
+  /// Currencies between two notes.
+  static const _notePeriod = 3;
+}
+
+/// Where the rates come from and when, on an outlined card of its own so it
+/// doesn't read as a currency.
+class _SourceNote extends StatelessWidget {
+  const _SourceNote(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    // Read out once, in the ticker's summary.
+    return ExcludeSemantics(
+      child: Center(
+        child: Container(
+          key: const Key('ticker-source'),
+          margin: const EdgeInsets.symmetric(horizontal: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            border: Border.all(color: scheme.outlineVariant),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Text(
+            text,
+            maxLines: 1,
+            softWrap: false,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: scheme.onSurfaceVariant,
             ),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-          child: Text(
-            rateProvenance(widget.snapshot, DateTime.now()),
-            key: const Key('ticker-source'),
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
