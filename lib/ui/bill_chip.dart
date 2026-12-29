@@ -3,8 +3,8 @@ import 'package:flutter/services.dart';
 
 import '../data/currencies.dart';
 
-/// A banknote: the real image where we have one, otherwise a coloured
-/// rounded rectangle showing the denomination.
+/// A banknote with its value across it: the real image, lightly shaded, where
+/// we have one, otherwise a coloured rounded rectangle.
 ///
 /// Images are CAD ones listed in [BillLook.asset], or, for any currency, a
 /// file named assets/bills/`<code>_<value>.png` if it exists in the bundle.
@@ -13,14 +13,24 @@ class BillChip extends StatelessWidget {
     super.key,
     required this.currency,
     required this.value,
+    required this.label,
+    required this.labelStyle,
     this.width = w,
   });
 
   final CurrencyInfo currency;
   final int value;
 
+  /// The value as written on the note, and its style. The colours are the
+  /// chip's own, and a long value shrinks to stay on the note.
+  final String label;
+  final TextStyle labelStyle;
+
   /// Display width; height follows the note's aspect ratio.
   final double width;
+
+  /// Between the value and the note's edge.
+  static const double inset = 8;
 
   static const double w = 92;
   static const double h = 48;
@@ -50,47 +60,92 @@ class BillChip extends StatelessWidget {
 
   Widget _image(String asset, bool rotate, BillLook look) => ClipRRect(
     borderRadius: BorderRadius.circular(6),
-    child: rotate
-        // Portrait notes: turned sideways into a fixed landscape box.
-        ? SizedBox(
-            width: width,
-            height: look.height > 0 ? width * look.width / look.height : _h,
-            child: RotatedBox(
-              quarterTurns: 1,
-              child: Image.asset(
-                asset,
-                fit: BoxFit.fill,
-                errorBuilder: (_, _, _) => _chip(look),
-              ),
-            ),
-          )
-        // Landscape notes keep their own aspect ratio at the standard height.
-        : Image.asset(
-            asset,
-            width: width,
-            fit: BoxFit.fitWidth,
-            errorBuilder: (_, _, _) => _chip(look),
-          ),
+    child: Stack(
+      alignment: Alignment.center,
+      children: [
+        _photo(asset, rotate, look),
+        const Positioned.fill(child: ColoredBox(color: _shade)),
+        Positioned.fill(child: _value()),
+      ],
+    ),
   );
 
-  Widget _chip(BillLook look) => Container(
+  /// Enough shade for white numbers, with the note still easy to recognise.
+  static const _shade = Color(0x47000000);
+  static const _outline = 2.6;
+
+  Widget _value() => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: inset),
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      // One right edge for every value in the list.
+      alignment: Alignment.centerRight,
+      child: Stack(
+        children: [
+          // A thin black outline, so the value stands out on any note.
+          ExcludeSemantics(
+            child: Text(
+              label,
+              maxLines: 1,
+              style: labelStyle.copyWith(
+                foreground: Paint()
+                  ..style = PaintingStyle.stroke
+                  ..strokeWidth = _outline
+                  ..strokeJoin = StrokeJoin.round
+                  ..color = Colors.black,
+              ),
+            ),
+          ),
+          Text(
+            label,
+            key: const Key('bill-value'),
+            maxLines: 1,
+            style: labelStyle.copyWith(color: Colors.white),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _photo(String asset, bool rotate, BillLook look) => rotate
+      // Portrait notes: turned sideways into a fixed landscape box.
+      ? SizedBox(
+          width: width,
+          height: look.height > 0 ? width * look.width / look.height : _h,
+          child: RotatedBox(
+            quarterTurns: 1,
+            child: Image.asset(
+              asset,
+              fit: BoxFit.fill,
+              errorBuilder: (_, _, _) => _blank(look),
+            ),
+          ),
+        )
+      // Landscape notes keep their own aspect ratio at the standard height.
+      : Image.asset(
+          asset,
+          width: width,
+          fit: BoxFit.fitWidth,
+          errorBuilder: (_, _, _) => _blank(look),
+        );
+
+  /// No picture: the note's colour alone, still with its value.
+  Widget _chip(BillLook look) => Stack(
+    children: [
+      _blank(look),
+      Positioned.fill(child: _value()),
+    ],
+  );
+
+  Widget _blank(BillLook look) => Container(
     width: width,
     height: _h,
-    alignment: Alignment.center,
     decoration: BoxDecoration(
       color: look.color,
       borderRadius: BorderRadius.circular(8),
       border: Border.all(
         color: Colors.white.withValues(alpha: 0.5),
         width: 1.5,
-      ),
-    ),
-    child: Text(
-      '$value',
-      style: const TextStyle(
-        color: Colors.white,
-        fontSize: 20,
-        fontWeight: FontWeight.w900,
       ),
     ),
   );

@@ -243,7 +243,7 @@ void main() {
     (('USD', 'VND'), 24.0),
   ]) {
     testWidgets(
-      'prices and answers match, answers share an edge: ${pair.$1} to ${pair.$2}',
+      'prices and answers match, and each share an edge: ${pair.$1} to ${pair.$2}',
       (tester) async {
         reduceMotion(tester);
         SharedPreferences.setMockInitialValues({
@@ -258,6 +258,7 @@ void main() {
         final styles = <(double?, FontWeight?)>{};
         final edges = <double>{};
         final signs = <int>{};
+        final ends = <int>{};
         var cards = 0;
         var plain = 0;
         for (var i = 0; i < 12; i++) {
@@ -286,6 +287,18 @@ void main() {
                 .style!;
             styles.add((style.fontSize, style.fontWeight));
           }
+          // Prices and the values on banknotes end on one line.
+          for (final key in ['row-price', 'bill-value']) {
+            for (final e in find.byKey(Key(key)).evaluate()) {
+              final number = key == 'bill-value'
+                  ? find.byWidget(e.widget)
+                  : find.descendant(
+                      of: find.byWidget(e.widget),
+                      matching: find.byType(Text),
+                    );
+              ends.add(tester.getTopRight(number).dx.round());
+            }
+          }
           for (final e in find.byKey(const Key('row-sign')).evaluate()) {
             signs.add(tester.getCenter(find.byWidget(e.widget)).dx.round());
           }
@@ -297,6 +310,7 @@ void main() {
         }
         // The signs run down the middle of the screen.
         expect(signs, {206});
+        expect(ends, hasLength(1));
         expect((cards > 0, plain > 0), (true, true));
         expect(styles, hasLength(1));
         expect(styles.first.$1, greaterThanOrEqualTo(min));
@@ -342,33 +356,35 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     Finder card(String note) => find.ancestor(
-      of: find.text(note),
+      of: find.byWidgetPredicate(
+        (w) => w is Text && w.key == const Key('bill-value') && w.data == note,
+      ),
       matching: find.byKey(const Key('rounded-row')),
     );
     Finder on(String note, String text) =>
         find.descendant(of: card(note), matching: find.text(text));
 
-    expect(on('20,000 VND', r'$1'), findsOneWidget);
-    expect(on('20,000 VND', '≈'), findsOneWidget);
-    await tester.tap(card('20,000 VND'));
+    expect(on('₫20,000', r'$1'), findsOneWidget);
+    expect(on('₫20,000', '≈'), findsOneWidget);
+    await tester.tap(card('₫20,000'));
     await tester.pump();
-    expect(on('20,000 VND', r'$1.11'), findsOneWidget);
-    expect(on('20,000 VND', '='), findsOneWidget);
+    expect(on('₫20,000', r'$1.11'), findsOneWidget);
+    expect(on('₫20,000', '='), findsOneWidget);
 
     // Another row takes over: only one is exact at a time.
-    await tester.tap(card('5 CAD'));
+    await tester.tap(card(r'$5'));
     await tester.pump();
-    expect(on('20,000 VND', r'$1'), findsOneWidget);
-    expect(on('5 CAD', '₫90,416'), findsOneWidget);
+    expect(on('₫20,000', r'$1'), findsOneWidget);
+    expect(on(r'$5', '₫90,416'), findsOneWidget);
 
     // It goes back by itself, or with a second tap.
     await tester.pump(const Duration(seconds: 6));
-    expect(on('5 CAD', '₫90,000'), findsOneWidget);
-    await tester.tap(card('5 CAD'));
+    expect(on(r'$5', '₫90,000'), findsOneWidget);
+    await tester.tap(card(r'$5'));
     await tester.pump();
-    await tester.tap(card('5 CAD'));
+    await tester.tap(card(r'$5'));
     await tester.pump();
-    expect(on('5 CAD', '₫90,000'), findsOneWidget);
+    expect(on(r'$5', '₫90,000'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

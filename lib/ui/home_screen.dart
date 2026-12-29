@@ -506,7 +506,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _Columns.side(width),
       (s) => [
         for (final r in rows) ...[
-          if (!r.isBill) widthOf(rowLabel(home, foreign, r.homeAmount, fmt), s),
+          // The price, or the value on the banknote, inside the note's edges.
+          widthOf(
+                r.isBill && r.exactSide == ExactSide.foreign
+                    ? rowLabel(foreign, home, r.exact, fmt)
+                    : rowLabel(home, foreign, r.homeAmount, fmt),
+                s,
+              ) +
+              2 * BillChip.inset,
           if (_Answer.of(r, home, foreign, fmt) case (
             :final amount,
             :final code,
@@ -682,7 +689,7 @@ abstract final class _Columns {
   static const margin = 12.0;
   static const padding = 12.0;
   static const border = 1.0;
-  static const sign = 52.0;
+  static const sign = 68.0;
 
   static double side(double screen) =>
       (screen - 2 * (margin + padding + border) - sign) / 2;
@@ -757,9 +764,11 @@ class _RowTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
         children: [
-          SizedBox(
+          Container(
             key: const Key('row-price'),
             width: _Columns.side(MediaQuery.sizeOf(context).width),
+            // Ends where the values on the banknotes do.
+            padding: const EdgeInsets.only(right: BillChip.inset),
             child: Align(
               alignment: Alignment.centerRight,
               heightFactor: 1,
@@ -1032,7 +1041,10 @@ class _BillCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final screen = MediaQuery.sizeOf(context).width;
-    final note = row.exactSide == ExactSide.home ? home : foreign;
+    final (note, other) = row.exactSide == ExactSide.home
+        ? (home, foreign)
+        : (foreign, home);
+    final captioned = signFor(note, other) == null;
     return Container(
       key: const Key('bill-card'),
       margin: const EdgeInsets.symmetric(
@@ -1053,36 +1065,46 @@ class _BillCard extends StatelessWidget {
               currency: note,
               value: row.exact,
               width: _Columns.side(screen),
+              label: _HomeScreenState.rowLabel(note, other, row.exact, fmt),
+              labelStyle: _HomeScreenState.numberStyle(size),
             ),
           ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _Answer(
-                  size: size,
-                  exactRate: exactRate,
-                  glintKey: glintKey,
-                  row: row,
-                  home: home,
-                  foreign: foreign,
-                  fmt: fmt,
+                Transform.translate(
+                  // The big sign makes the line sit low: without a caption
+                  // below, lift it level with the value on the note.
+                  offset: Offset(0, captioned ? 0 : size * 0.265 - 12.2),
+                  child: _Answer(
+                    size: size,
+                    exactRate: exactRate,
+                    glintKey: glintKey,
+                    row: row,
+                    home: home,
+                    foreign: foreign,
+                    fmt: fmt,
+                  ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.only(left: _Columns.sign),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      '${fmt.format(row.exact)} ${note.code}',
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: scheme.onSurfaceVariant,
+                // The note says its own value, unless its sign can't tell
+                // the two currencies apart.
+                if (captioned)
+                  Padding(
+                    padding: const EdgeInsets.only(left: _Columns.sign),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '${fmt.format(row.exact)} ${note.code}',
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ),
-                ),
               ],
             ),
           ),
