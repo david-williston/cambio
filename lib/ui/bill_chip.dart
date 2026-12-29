@@ -43,9 +43,12 @@ class BillChip extends StatelessWidget {
 
   static Future<Set<String>>? _assets;
 
+  /// Kept once loaded, so a note built later has its picture from the start.
+  static Set<String>? _known;
+
   static Future<Set<String>> _assetSet() =>
       _assets ??= AssetManifest.loadFromAssetBundle(rootBundle)
-          .then((m) => m.listAssets().toSet());
+          .then((m) => _known = m.listAssets().toSet());
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +59,7 @@ class BillChip extends StatelessWidget {
     if (explicit != null) return _image(explicit, look.rotate, look);
     return FutureBuilder<Set<String>>(
       future: _assetSet(),
+      initialData: _known,
       builder: (_, snap) => snap.data?.contains(convention) == true
           ? _image(convention, look.rotate, look)
           : _chip(look),

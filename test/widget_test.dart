@@ -809,6 +809,67 @@ void main() {
     expect(notes, {'CAD', 'MXN'});
   });
 
+  testWidgets('a swap glides both sides across', (tester) async {
+    reduceMotion(tester, on: false);
+    SharedPreferences.setMockInitialValues({
+      CurrencyChoice.homeKey: 'CAD',
+      CurrencyChoice.foreignKey: 'VND',
+    });
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(offlineApp());
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    // Where the 5 dollar note's value is, in every list on screen.
+    List<double> fives() => [
+      for (final e in find.byKey(const Key('bill-value')).evaluate())
+        if ((e.widget as Text).data == r'$5')
+          tester.getCenter(find.byWidget(e.widget)).dx,
+    ];
+    double codeX(String side) =>
+        tester.getCenter(find.byKey(Key('code-$side'))).dx;
+    final cad = codeX('home');
+    final start = fives().single;
+    expect(start, lessThan(206));
+
+    await tester.tap(find.byTooltip('Swap currencies'));
+    await tester.pump();
+    // CAD is now the foreign side, still where it was; so is its note, in both
+    // the old list and the new.
+    expect(codeX('foreign'), moreOrLessEquals(cad, epsilon: 1));
+    expect(fives(), hasLength(2));
+    for (final x in fives()) {
+      expect(x, moreOrLessEquals(start, epsilon: 1));
+    }
+    await tester.pump(const Duration(milliseconds: 225));
+    expect(codeX('foreign'), inExclusiveRange(cad + 20, 412 - cad - 20));
+    final [one, two] = fives();
+    expect(one, moreOrLessEquals(two, epsilon: 1));
+    expect(one, moreOrLessEquals(206, epsilon: 3));
+
+    // Back again halfway: it turns round without a jump.
+    await tester.tap(find.byTooltip('Swap currencies'));
+    await tester.pump();
+    for (final x in fives()) {
+      expect(x, moreOrLessEquals(206, epsilon: 3));
+    }
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(fives().single, moreOrLessEquals(start, epsilon: 1));
+    expect(codeX('home'), moreOrLessEquals(cad, epsilon: 1));
+
+    // And all the way across.
+    await tester.tap(find.byTooltip('Swap currencies'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(fives().single, greaterThan(206));
+    expect(codeX('foreign'), greaterThan(206));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a real keyboard types on the open calculator', (tester) async {
     reduceMotion(tester);
     await tester.pumpWidget(offlineApp());

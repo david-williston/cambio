@@ -30,7 +30,8 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+class _HomeScreenState extends State<HomeScreen>
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   /// Left side (your money) and right side (the money you are looking at).
   CurrencyInfo home = cad;
   CurrencyInfo foreign = jpy;
@@ -86,6 +87,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _rates.removeListener(_onRates);
+    _swapMotion.dispose();
+    _scroll.dispose();
+    _leaving?.scroll.dispose();
     super.dispose();
   }
 
@@ -102,7 +106,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// source value, so it stays exact through a swap or a new rate.
   final _exactRows = <Object>{};
 
-  Object _rowId(PriceRow r) {
+  Object _rowId(PriceRow r, CurrencyInfo home, CurrencyInfo foreign) {
     final (c, other) = r.exactSide == ExactSide.home
         ? (home, foreign)
         : (foreign, home);
@@ -111,14 +115,66 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   /// A tap on a "≈" row shows its exact amount until the next tap.
   void _toggleExact(PriceRow row) => setState(() {
-    final id = _rowId(row);
+    final id = _rowId(row, home, foreign);
     if (!_exactRows.remove(id)) _exactRows.add(id);
   });
 
   double _swapTurns = 0;
 
+  /// Runs 0 to 1 on a swap: the codes, prices and banknotes start where they
+  /// were and glide across to their new side.
+  late final _swapMotion =
+      AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 450),
+        value: 1,
+      )..addStatusListener((status) {
+        if (status == AnimationStatus.completed) setState(_forgetLeaving);
+      });
+  late final _swapCurve = CurvedAnimation(
+    parent: _swapMotion,
+    curve: Curves.easeInOutCubic,
+  );
+
+  /// How far each side still is towards the other one: 1 to 0.
+  late final _arriving = ReverseAnimation(_swapCurve);
+
+  /// The list as it was before the swap. It makes the same journey while it
+  /// fades into the new one, as the prices in between can differ.
+  ({
+    CurrencyInfo home,
+    CurrencyInfo foreign,
+    double size,
+    ScrollController scroll,
+  })?
+  _leaving;
+  final _scroll = ScrollController();
+  int _swaps = 0;
+
+  void _forgetLeaving() {
+    _leaving?.scroll.dispose();
+    _leaving = null;
+  }
+
   void _swap() {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _swapMotion.value = 1;
+    } else {
+      final old = _leaving?.scroll;
+      _leaving = (
+        home: home,
+        foreign: foreign,
+        size: _sizeCache ?? _numberSize,
+        scroll: ScrollController(
+          initialScrollOffset: _scroll.hasClients ? _scroll.offset : 0,
+        ),
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) => old?.dispose());
+      // Swapped again halfway: turn round from where everything is.
+      _swapMotion.forward(from: 1 - _swapMotion.value);
+    }
     setState(() {
+      _swaps++;
       _swapTurns += 0.5;
       final h = home;
       home = foreign;
@@ -277,43 +333,47 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ),
       ),
       centerTitle: true,
-      title: Row(
-        children: [
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: _codeLabel(home, left: true),
-            ),
-          ),
-          SizedBox(
-            width: _centreWidth,
-            child: Center(
-              child: IconButton.filledTonal(
-                tooltip: Strings.swap,
-                onPressed: _swap,
-                iconSize: 36,
-                constraints: const BoxConstraints.tightFor(
-                  width: 64,
-                  height: 64,
-                ),
-                icon: AnimatedRotation(
-                  turns: _swapTurns,
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 250),
-                  curve: Curves.easeInOut,
-                  child: const Icon(Icons.swap_horiz),
-                ),
+      // The codes pass behind the button when they change places.
+      title: LayoutBuilder(
+        builder: (_, box) => AnimatedBuilder(
+          animation: _arriving,
+          builder: (_, button) {
+            Widget code(CurrencyInfo c, {required bool left}) => Align(
+              alignment: Alignment(
+                (left ? -1 : 1) * (1 - 2 * _arriving.value),
+                0,
               ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: (box.maxWidth - _centreWidth) / 2,
+                ),
+                child: _codeLabel(c, left: left),
+              ),
+            );
+            return Stack(
+              alignment: Alignment.center,
+              children: [
+                code(home, left: true),
+                code(foreign, left: false),
+                button!,
+              ],
+            );
+          },
+          child: IconButton.filledTonal(
+            tooltip: Strings.swap,
+            onPressed: _swap,
+            iconSize: 36,
+            constraints: const BoxConstraints.tightFor(width: 64, height: 64),
+            icon: AnimatedRotation(
+              turns: _swapTurns,
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 250),
+              curve: Curves.easeInOut,
+              child: const Icon(Icons.swap_horiz),
             ),
           ),
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: _codeLabel(foreign, left: false),
-            ),
-          ),
-        ],
+        ),
       ),
     );
     final scaffold = Scaffold(
@@ -369,37 +429,43 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         header: header,
         list: RefreshIndicator(
           onRefresh: () => _rates.refresh(force: true),
-          child: ListView.builder(
-            physics: const AlwaysScrollableScrollPhysics(),
-            // Stray Cats cards: compact after the first prices and halfway
-            // down the rest, full at the end. Rows keep their own count.
-            itemCount: rows.length + 4,
-            itemBuilder: (_, i) {
-              final early = math.min(4, rows.length);
-              final mid = (early + rows.length) ~/ 2;
-              if (i == early || i == mid + 1) {
-                return const _StrayCatsCard(compact: true);
-              }
-              if (i == rows.length + 2) return const _StrayCatsCard();
-              if (i == rows.length + 3) {
-                return _VersionLabel(
-                  home: home.code,
-                  foreign: foreign.code,
-                  rateDate: _rates.snapshot.apiDate,
-                );
-              }
-              final row = rows[i < early ? i : (i <= mid ? i - 1 : i - 2)];
-              return _RowTile(
-                size: numberSize,
-                exactRate: _exactRows.contains(_rowId(row)) ? rate : null,
-                onTap: row.isExact ? null : () => _toggleExact(row),
-                glintKey: (home.code, foreign.code, rate),
-                row: row,
-                home: home,
-                foreign: foreign,
-                fmt: fmt,
-              );
-            },
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              FadeTransition(
+                opacity: _swapCurve,
+                child: _cheatSheet(
+                  rows,
+                  home,
+                  foreign,
+                  fmt,
+                  size: numberSize,
+                  cross: _arriving,
+                  scroll: _scroll,
+                ),
+              ),
+              if (_leaving case final old?)
+                IgnorePointer(
+                  child: ExcludeSemantics(
+                    child: FadeTransition(
+                      opacity: _arriving,
+                      child: _cheatSheet(
+                        buildRows(
+                          home: old.home,
+                          foreign: old.foreign,
+                          rate: _rateFor(old.home.code, old.foreign.code),
+                        ),
+                        old.home,
+                        old.foreign,
+                        fmt,
+                        size: old.size,
+                        cross: _swapCurve,
+                        scroll: old.scroll,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
         calculator: _calculator(fmt),
@@ -412,6 +478,61 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         if (!didPop) _closePad();
       },
       child: Focus(autofocus: true, onKeyEvent: _onKey, child: scaffold),
+    );
+  }
+
+  /// The scrolling list of prices. [cross] is how far its two sides are
+  /// towards each other's place.
+  Widget _cheatSheet(
+    List<PriceRow> rows,
+    CurrencyInfo home,
+    CurrencyInfo foreign,
+    NumberFormat fmt, {
+    required double size,
+    required Animation<double> cross,
+    required ScrollController scroll,
+  }) {
+    final rate = _rateFor(home.code, foreign.code);
+    // The same either way round: a swap is motion enough without a shine.
+    final [a, b] = [home.code, foreign.code]..sort();
+    final glintKey = (a, b, _rateFor(a, b));
+    return ListView.builder(
+      key: ObjectKey(scroll),
+      controller: scroll,
+      physics: const AlwaysScrollableScrollPhysics(),
+      // Stray Cats cards: compact after the first prices and halfway
+      // down the rest, full at the end. Rows keep their own count.
+      itemCount: rows.length + 4,
+      itemBuilder: (_, i) {
+        final early = math.min(4, rows.length);
+        final mid = (early + rows.length) ~/ 2;
+        if (i == early || i == mid + 1) {
+          return const _StrayCatsCard(compact: true);
+        }
+        if (i == rows.length + 2) return const _StrayCatsCard();
+        if (i == rows.length + 3) {
+          return _VersionLabel(
+            home: home.code,
+            foreign: foreign.code,
+            rateDate: _rates.snapshot.apiDate,
+          );
+        }
+        final row = rows[i < early ? i : (i <= mid ? i - 1 : i - 2)];
+        final exact = _exactRows.contains(_rowId(row, home, foreign));
+        return _RowTile(
+          // New after a swap, so its numbers glide and don't also fade.
+          key: ValueKey((_swaps, i)),
+          size: size,
+          cross: cross,
+          exactRate: exact ? rate : null,
+          onTap: row.isExact ? null : () => _toggleExact(row),
+          glintKey: glintKey,
+          row: row,
+          home: home,
+          foreign: foreign,
+          fmt: fmt,
+        );
+      },
     );
   }
 
@@ -576,6 +697,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   static const _head = TextStyle(fontSize: 30, fontWeight: FontWeight.w900);
 
+  /// An amount box on its way to the other's place, up or down.
+  Widget _changing(Widget field, int way) => AnimatedBuilder(
+    animation: _arriving,
+    builder: (_, child) => Transform.translate(
+      offset: Offset(0, way * _arriving.value * (88 + 8)),
+      child: child,
+    ),
+    child: field,
+  );
+
   /// Fills the screen below the app bar: two amount boxes, then the keys.
   Widget _calculator(NumberFormat fmt) {
     final scheme = Theme.of(context).colorScheme;
@@ -687,9 +818,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 children: [
                   // One box per line, so big amounts (millions of dong) keep
                   // their full size.
-                  field(home),
+                  _changing(field(home), 1),
                   const SizedBox(height: 8),
-                  field(foreign),
+                  _changing(field(foreign), -1),
                   const SizedBox(height: 8),
                   Expanded(
                     child: NumberPad(
@@ -732,7 +863,9 @@ abstract final class _Columns {
 /// its own currency's side.
 class _RowTile extends StatelessWidget {
   const _RowTile({
+    super.key,
     required this.size,
+    required this.cross,
     required this.exactRate,
     required this.glintKey,
     required this.row,
@@ -743,6 +876,9 @@ class _RowTile extends StatelessWidget {
   });
 
   final double size;
+
+  /// 0 in place, 1 on the other side: moves during a swap.
+  final Animation<double> cross;
 
   /// Today's rate while the row shows its exact amount, else null.
   final double? exactRate;
@@ -815,12 +951,25 @@ class _RowTile extends StatelessWidget {
     );
   }
 
-  Widget _side(BuildContext context, ExactSide side) {
+  Widget _side(BuildContext context, ExactSide side) => AnimatedBuilder(
+    animation: cross,
+    builder: (context, _) {
+      final way = side == ExactSide.home ? 1 : -1;
+      final width = _Columns.side(MediaQuery.sizeOf(context).width);
+      return Transform.translate(
+        offset: Offset(way * cross.value * (width + _Columns.sign), 0),
+        child: _content(context, side),
+      );
+    },
+  );
+
+  Widget _content(BuildContext context, ExactSide side) {
     final left = side == ExactSide.home;
     final (c, other) = left ? (home, foreign) : (foreign, home);
     final width = _Columns.side(MediaQuery.sizeOf(context).width);
     // Every number sits by the sign, so each column has one straight edge.
-    final edge = left ? Alignment.centerRight : Alignment.centerLeft;
+    // It changes ends on the way across.
+    final edge = Alignment((left ? 1 : -1) * (1 - 2 * cross.value), 0);
     final converted = side != _fixed;
     final label = _HomeScreenState.rowLabel(
       c,
