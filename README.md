@@ -21,8 +21,8 @@ Ethiopian birr and Japanese yen. Tap either currency code in the header (it has 
 chevron) to pick from a sheet sorted by name; picking the other side's currency swaps the two,
 as does the swap button. The pair is remembered (`shared_preferences`).
 
-When both sides would show the same sign (CAD, USD, MXN and COP all use `$`) they are written
-CA$, US$, MX$, COL$; otherwise the plain sign ($, ¥, €, R$, S/, Br).
+Every number has its currency's plain sign ($, ¥, €, R$, ₫); each currency keeps to its own
+column, so two that both use `$` can't be mixed up. PEN and ETB have no sign, so they stay bare.
 
 Each currency is one `CurrencyInfo` entry in `lib/data/currencies.dart` (name, flag, symbol,
 banknotes, price-tag steps, home range, rounding tiers, an approximate offline rate) plus its

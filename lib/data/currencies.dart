@@ -42,7 +42,7 @@ class CurrencyInfo {
   final String flag;
 
   /// The currency sign shown before row numbers (\$, ¥, €, R\$), or null
-  /// when the currency has only a letter abbreviation (S/, Br). See [signFor].
+  /// when the currency has only a letter abbreviation (S/, Br).
   final String? sign;
 
   /// Bundled fallback rate: units of this currency per 1 CAD. Used only
@@ -687,9 +687,3 @@ double rateFor(String home, String foreign, [Map<String, double>? table]) {
   final t = table ?? bundledUnitsPerCad;
   return t[foreign]! / t[home]!;
 }
-
-/// The sign to put before [c]'s row numbers next to [other], or null for a
-/// bare number: none when [c] has no sign, or when both sides would show the
-/// same sign (CAD and MXN both "\$"); the header codes tell them apart.
-String? signFor(CurrencyInfo c, CurrencyInfo other) =>
-    c.sign == other.sign ? null : c.sign;

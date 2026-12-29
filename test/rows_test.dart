@@ -330,8 +330,7 @@ void main() {
         back.any((r) => r.isBill && r.exactSide == ExactSide.home),
         isTrue,
       );
-      expect(signFor(vnd, cad), '₫');
-      expect(signFor(vnd, usd), '₫');
+      expect(vnd.sign, '₫');
     });
   });
 }
@@ -369,20 +368,9 @@ void pairsTest() {
     }
   });
 
-  test('signs: none for letter-only currencies or when both sides match', () {
-    String row(CurrencyInfo c, CurrencyInfo o, String n) =>
-        '${signFor(c, o) ?? ''}$n';
-    // CAD to JPY: $9 ≈ ¥1,000.
-    expect((row(cad, jpy, '9'), row(jpy, cad, '1,000')), (r'$9', '¥1,000'));
-    // CAD to EUR: $3 ≈ €2.
-    expect((row(cad, eur, '3'), row(eur, cad, '2')), (r'$3', '€2'));
-    // CAD to MXN: both "$", so both bare: 200 ≈ 2,760.
-    expect((row(cad, mxn, '200'), row(mxn, cad, '2,760')), ('200', '2,760'));
-    // CAD to PEN: S/ is letters, so bare: $10 ≈ 27.
-    expect((row(cad, pen, '10'), row(pen, cad, '27')), (r'$10', '27'));
-    // JPY to BRL: ¥200 ≈ R$7.
-    expect((row(jpy, brl, '200'), row(brl, jpy, '7')), ('¥200', r'R$7'));
-    expect(signFor(etb, cad), isNull);
-    expect((signFor(cop, usd), signFor(usd, cop)), (null, null));
+  test('signs: every currency but the letter-only ones has one', () {
+    expect([cad, usd, mxn, cop].map((c) => c.sign), everyElement(r'$'));
+    expect((jpy.sign, eur.sign, brl.sign, vnd.sign), ('¥', '€', r'R$', '₫'));
+    expect((pen.sign, etb.sign), (null, null));
   });
 }

@@ -440,14 +440,27 @@ void main() {
     // CAD to JPY: plain symbols.
     expect(find.text(r'$1'), findsOneWidget);
     expect(find.text('¥100'), findsOneWidget);
-    // CAD to COP: both are "$", so both sides are bare.
+    // CAD to COP: both are "$", each in its own column.
     await tester.tap(find.byKey(const Key('code-foreign')));
     await tester.pump(const Duration(seconds: 1));
     await tester.ensureVisible(find.byKey(const Key('pick-COP')));
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.byKey(const Key('pick-COP')));
     await tester.pump();
-    expect(find.textContaining(r'$'), findsNothing);
+    for (final key in ['number-left', 'number-right']) {
+      final numbers = tester.widgetList<Text>(
+        find.descendant(of: find.byKey(Key(key)), matching: find.byType(Text)),
+      );
+      expect(numbers, isNotEmpty);
+      for (final t in numbers) {
+        expect(t.data, startsWith(r'$'));
+      }
+    }
+    for (final t in tester.widgetList<Text>(
+      find.byKey(const Key('bill-value')),
+    )) {
+      expect(t.data, startsWith(r'$'));
+    }
   });
 
   testWidgets('ticker shows the four currencies used last; tap sets foreign', (

@@ -695,8 +695,8 @@ class _HomeScreenState extends State<HomeScreen>
       _Columns.number(width),
       (s) => [
         for (final r in rows) ...[
-          widthOf(rowLabel(home, foreign, r.homeAmount, fmt), s),
-          widthOf(rowLabel(foreign, home, r.foreignAmount, fmt), s),
+          widthOf(rowLabel(home, r.homeAmount, fmt), s),
+          widthOf(rowLabel(foreign, r.foreignAmount, fmt), s),
           // All exact: one size that fits the cents too.
           if (_allExact && !r.isExact)
             widthOf(_RowTile.exactLabel(r, home, foreign, rate, fmt), s),
@@ -710,12 +710,8 @@ class _HomeScreenState extends State<HomeScreen>
   /// A row number with its sign ("¥1,000", "\$5", or bare "27"). The sign is
   /// part of the text, so it shares the number's size and weight and is
   /// measured with it.
-  static String rowLabel(
-    CurrencyInfo c,
-    CurrencyInfo other,
-    int amount,
-    NumberFormat fmt,
-  ) => '${signFor(c, other) ?? ''}${fmt.format(amount)}';
+  static String rowLabel(CurrencyInfo c, int amount, NumberFormat fmt) =>
+      '${c.sign ?? ''}${fmt.format(amount)}';
 
   /// Every price and answer in the list.
   static TextStyle numberStyle(double size) => TextStyle(
@@ -998,7 +994,7 @@ class _RowTile extends StatelessWidget {
 
   Widget _content(BuildContext context, ExactSide side) {
     final left = side == ExactSide.home;
-    final (c, other) = left ? (home, foreign) : (foreign, home);
+    final c = left ? home : foreign;
     final width = _Columns.side(MediaQuery.sizeOf(context).width);
     // Every number sits by the sign, so each column has one straight edge.
     // It changes ends on the way across.
@@ -1006,7 +1002,6 @@ class _RowTile extends StatelessWidget {
     final converted = side != _fixedSide(row);
     final label = _HomeScreenState.rowLabel(
       c,
-      other,
       left ? row.homeAmount : row.foreignAmount,
       fmt,
     );
@@ -1061,12 +1056,12 @@ class _RowTile extends StatelessWidget {
     NumberFormat fmt,
   ) {
     final toForeign = _fixedSide(row) == ExactSide.home;
-    final (c, other) = toForeign ? (foreign, home) : (home, foreign);
+    final c = toForeign ? foreign : home;
     final amount = NumberFormat.decimalPatternDigits(
       locale: fmt.locale,
       decimalDigits: c.decimals,
     ).format(toForeign ? row.homeAmount * rate : row.foreignAmount / rate);
-    return '${signFor(c, other) ?? ''}$amount';
+    return '${c.sign ?? ''}$amount';
   }
 
   /// [size], or less if an exact amount, with its cents, needs more room.
