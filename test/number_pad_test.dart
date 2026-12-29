@@ -15,8 +15,8 @@ void main() {
             onDigit: (_) {},
             onBackspace: () => backs++,
             onClear: () => clears++,
-            onNext: () {},
-            nextLabel: 'Done',
+            onOperator: (_) {},
+            onEquals: () {},
           ),
         ),
       ),
@@ -37,8 +37,8 @@ void main() {
             onDigit: digits.add,
             onBackspace: () {},
             onClear: () {},
-            onNext: () {},
-            nextLabel: 'Done',
+            onOperator: (_) {},
+            onEquals: () {},
           ),
         ),
       ),
@@ -47,5 +47,35 @@ void main() {
     expect(digits, [0, 0, 0]);
     await tester.tap(find.text('00'));
     expect(digits, [0, 0, 0, 0, 0]);
+  });
+
+  testWidgets('C clears, and the math keys report themselves', (tester) async {
+    final keys = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: NumberPad(
+            onDigit: (d) => keys.add('$d'),
+            onBackspace: () {},
+            onClear: () => keys.add('C'),
+            onOperator: keys.add,
+            onEquals: () => keys.add('='),
+          ),
+        ),
+      ),
+    );
+    // Back is right of 000, with C above it and "=" above that.
+    Offset at(Finder f) => tester.getCenter(f);
+    final back = at(find.byIcon(Icons.backspace_outlined));
+    expect(back.dy, moreOrLessEquals(at(find.text('000')).dy, epsilon: 1));
+    expect(back.dx, greaterThan(at(find.text('000')).dx));
+    expect(at(find.text('C')).dy, moreOrLessEquals(at(find.text('3')).dy));
+    expect(at(find.text('=')).dy, lessThan(at(find.text('C')).dy));
+    expect(at(find.text('÷')).dy, at(find.text('+')).dy);
+
+    for (final k in ['7', '÷', '×', '−', '+', '=', 'C']) {
+      await tester.tap(find.text(k));
+    }
+    expect(keys, ['7', '÷', '×', '−', '+', '=', 'C']);
   });
 }

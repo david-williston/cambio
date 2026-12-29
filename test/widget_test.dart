@@ -4,6 +4,7 @@ import 'package:cambio/logic/currency_choice.dart';
 import 'package:cambio/main.dart';
 import 'package:cambio/ui/glint.dart';
 import 'package:cambio/ui/number_pad.dart';
+import 'package:cambio/ui/rate_ticker.dart';
 
 import 'dart:io';
 
@@ -210,6 +211,9 @@ void main() {
         await tester.pump();
         expect(tester.takeException(), isNull);
       }
+      // The list is only there once the calculator is closed.
+      await tester.tap(find.byTooltip('Done'));
+      await tester.pump(const Duration(seconds: 1));
       await tester.dragUntilVisible(
         find.text('From the maker of Cambio'),
         find.byType(ListView),
@@ -378,7 +382,7 @@ void main() {
     await tester.tap(find.text('000'));
     await tester.pump();
     expect(find.text('1,000'), findsOneWidget);
-    await tester.tap(find.text('Done'));
+    await tester.tap(find.byTooltip('Done'));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Tap to enter'), findsNothing);
   });
@@ -457,42 +461,109 @@ void main() {
     expect(await CurrencyChoice.loadRecent(), ['USD', 'ETB', 'MXN', 'JPY']);
   });
 
-  testWidgets('the calculator slides up and back down', (tester) async {
+  testWidgets('the calculator floats up while the list fades, and back', (
+    tester,
+  ) async {
     await tester.pumpWidget(offlineApp());
     await tester.pump();
     final panel = find.byKey(const Key('calculator'));
-    double height() => tester.getSize(panel).height;
+    final list = find.byType(RefreshIndicator);
+    double top() => tester.getTopLeft(panel).dy;
+    double listOpacity() => tester
+        .widget<Opacity>(
+          find.ancestor(of: list, matching: find.byType(Opacity)).first,
+        )
+        .opacity;
+    final bodyTop = tester.getBottomLeft(find.byType(AppBar)).dy;
     expect(panel, findsNothing);
 
     await tester.tap(find.byTooltip('Calculator'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 60));
-    final early = height();
+    await tester.pump(const Duration(milliseconds: 160));
+    expect(top(), greaterThan(bodyTop));
+    expect(listOpacity(), inExclusiveRange(0, 1));
     await tester.pump(const Duration(milliseconds: 400));
-    final full = height();
-    expect(early, greaterThan(0));
-    expect(early, lessThan(full));
-    await tester.pump();
-    expect(find.byTooltip('Calculator'), findsNothing);
+    // Open: it reaches the app bar, and the list and ticker are gone.
+    expect(top(), bodyTop);
+    expect(list, findsNothing);
+    expect(find.byType(RateTicker), findsNothing);
+    expect(find.byKey(const Key('code-home')), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Hide keypad'));
+    await tester.tap(find.byTooltip('Done'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 60));
-    expect(height(), lessThan(full));
-    // The round button fades back in meanwhile.
-    final fade = tester.widget<FadeTransition>(
-      find
-          .ancestor(
-            of: find.byKey(const Key('open-calculator')),
-            matching: find.byType(FadeTransition),
-          )
-          .first,
-    );
-    expect(fade.opacity.value, inExclusiveRange(0, 1));
+    await tester.pump(const Duration(milliseconds: 160));
+    expect(top(), greaterThan(bodyTop));
+    expect(listOpacity(), inExclusiveRange(0, 1));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(panel, findsNothing);
+    expect(list, findsOneWidget);
     expect(find.byTooltip('Calculator'), findsOneWidget);
+  });
+
+  testWidgets('the calculator does sums and converts the total', (
+    tester,
+  ) async {
+    reduceMotion(tester);
+    await tester.pumpWidget(offlineApp());
+    await tester.tap(find.byTooltip('Calculator'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('amount-home')));
+    await tester.pump();
+    String amount(String side) => tester
+        .widgetList<Text>(
+          find.descendant(
+            of: find.byKey(Key('amount-$side')),
+            matching: find.byType(Text),
+          ),
+        )
+        .last
+        .data!;
+    for (final k in ['1', '0', '+', '5', '×', '2']) {
+      await tester.tap(pad(k));
+    }
+    await tester.pump();
+    expect(amount('home'), '10 + 5 × 2');
+    expect(find.text('= 20'), findsOneWidget);
+    expect(amount('foreign'), '2,200');
+    await tester.tap(pad('='));
+    await tester.pump();
+    expect(amount('home'), '20');
+    expect(find.byKey(const Key('sum-total')), findsNothing);
+    // Tapping the other box carries the total across.
+    await tester.tap(find.byKey(const Key('amount-foreign')));
+    await tester.pump();
+    expect(amount('foreign'), '2,200');
+    expect(amount('home'), '20');
+  });
+
+  testWidgets('back closes the calculator first; the list keeps its place', (
+    tester,
+  ) async {
+    reduceMotion(tester);
+    await tester.pumpWidget(offlineApp());
+    await tester.pumpAndSettle();
+    double offset() => tester
+        .state<ScrollableState>(
+          find
+              .descendant(
+                of: find.byType(RefreshIndicator),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        )
+        .position
+        .pixels;
+    await tester.drag(find.byType(RefreshIndicator), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    final before = offset();
+    expect(before, greaterThan(0));
+    await tester.tap(find.byTooltip('Calculator'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('calculator')), findsNothing);
+    expect(offset(), before);
   });
 
   testWidgets('the calculator button sits between the number columns', (
@@ -504,7 +575,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(offlineApp());
     await tester.pumpAndSettle();
-    final button = tester.getRect(find.byKey(const Key('open-calculator')));
+    final button = tester.getRect(find.byKey(const Key('calculator-button')));
     final left = tester.getRect(find.byKey(const Key('num-left')).first);
     final right = tester.getRect(find.byKey(const Key('num-right')).first);
     expect(button.left, greaterThanOrEqualTo(left.right));

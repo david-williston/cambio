@@ -6,10 +6,17 @@ class Strings {
   static const pickHome = 'Your currency';
   static const pickForeign = 'Travel currency';
   static const changeCurrency = 'Change currency';
-  static const hidePad = 'Hide keypad';
   static const openCalculator = 'Calculator';
   static const done = 'Done';
   static const enterAmount = 'Tap to enter';
+  static const tooBig = 'Too big';
+  static const clear = 'Clear';
+  static const backspace = 'Delete';
+  static const plus = 'plus';
+  static const minus = 'minus';
+  static const times = 'times';
+  static const divide = 'divided by';
+  static const equals = 'equals';
 
   static const adMaker = 'From the maker of Cambio';
   static const adName = 'straycats.love';

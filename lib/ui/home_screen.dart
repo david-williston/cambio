@@ -11,6 +11,7 @@ import '../logic/currency_choice.dart';
 import '../logic/feedback.dart';
 import '../logic/rate_controller.dart';
 import '../logic/rows.dart';
+import '../logic/sum.dart';
 import '../strings.dart';
 import 'bill_chip.dart';
 import 'currency_picker.dart';
@@ -35,16 +36,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// Codes used last, newest first: the top of the currency picker.
   List<String> _recent = const [];
 
-  /// Calculator: which currency the typed digits are in, and the digits.
+  /// Calculator: which currency the typed sum is in, and the sum.
   bool activeHome = true;
-  String digits = '';
+  Sum sum = Sum.empty;
   bool padOpen = false;
 
-  /// How long the calculator takes to slide up or down.
-  static const _padSlide = Duration(milliseconds: 260);
-
-  static const _maxDigits = 12;
-  static const _maxValue = 999999999999;
+  /// How long the calculator takes to float up while the list fades away.
+  static const _padSlide = Duration(milliseconds: 320);
 
   String get active => activeHome ? home.code : foreign.code;
 
@@ -105,7 +103,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       final h = home;
       home = foreign;
       foreign = h;
-      // The typed digits stay with their currency, which changed sides.
+      // The typed sum stays with their currency, which changed sides.
       activeHome = !activeHome;
     });
     CurrencyChoice.save(home, foreign);
@@ -132,8 +130,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       } else {
         foreign = c;
       }
-      // Digits typed in the old currency would mislead: start clean.
-      digits = '';
+      // A sum typed in the old currency would mislead: start clean.
+      sum = Sum.empty;
     });
     CurrencyChoice.save(home, foreign);
   }
@@ -144,7 +142,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _remember(c);
     setState(() {
       foreign = c;
-      digits = '';
+      sum = Sum.empty;
     });
     CurrencyChoice.save(home, foreign);
   }
@@ -171,15 +169,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ),
   );
 
-  void _digit(int d) => setState(() {
-    if (digits.length >= _maxDigits) return;
-    if (digits.isEmpty && d == 0) return;
-    digits += '$d';
-  });
+  /// Makes [toHome]'s side the one being typed in. The amount carries across
+  /// converted, so switching feels natural.
+  void _activate({required bool toHome}) {
+    if (activeHome == toHome) return;
+    final v = sum.value;
+    final from = active;
+    activeHome = toHome;
+    sum = v == null
+        ? Sum.empty
+        : Sum.of(
+            convertWhole(
+              v,
+              _rateFor(from, active),
+            ).clamp(-Sum.maxValue, Sum.maxValue),
+          );
+  }
 
-  void _backspace() => setState(() {
-    if (digits.isNotEmpty) digits = digits.substring(0, digits.length - 1);
-  });
+  void _closePad() => setState(() => padOpen = false);
 
   @override
   Widget build(BuildContext context) {
@@ -190,45 +197,48 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final padSlide = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : _padSlide;
-    return Scaffold(
+    final scaffold = Scaffold(
       // Centred, it covers only the "=" / "≈" column, never a number.
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: AnimatedSwitcher(
-        duration: padSlide,
-        child: padOpen
-            ? const SizedBox.shrink()
-            : SizedBox.square(
-                // Without a key the two boxes count as one, and nothing fades.
-                key: const Key('open-calculator'),
-                dimension: 80,
-                child: FloatingActionButton(
-                  heroTag: null,
-                  tooltip: Strings.openCalculator,
-                  // Solid and dark: it has to stand out over the pale list.
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  // Opens on the right-hand (foreign) amount, the one you read
-                  // off price tags; a home amount carries across converted.
-                  onPressed: () => setState(() {
-                    if (activeHome && digits.isNotEmpty) {
-                      final v = convertWhole(
-                        int.parse(digits),
-                        _rateFor(home.code, foreign.code),
-                      );
-                      digits = v <= 0 ? '' : '${v < _maxValue ? v : _maxValue}';
-                    }
-                    activeHome = false;
-                    padOpen = true;
-                  }),
-                  child: const Icon(Icons.calculate_outlined, size: 44),
-                ),
-              ),
+      // One button opens and closes the calculator, in the same spot.
+      floatingActionButton: SizedBox.square(
+        key: const Key('calculator-button'),
+        dimension: _buttonSize,
+        child: FloatingActionButton(
+          heroTag: null,
+          tooltip: padOpen ? Strings.done : Strings.openCalculator,
+          // Solid and dark: it has to stand out over the pale list.
+          backgroundColor: Theme.of(context).colorScheme.primary,
+          foregroundColor: Theme.of(context).colorScheme.onPrimary,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+          onPressed: padOpen
+              ? _closePad
+              // Opens on the right-hand (foreign) amount, the one you read
+              // off price tags.
+              : () => setState(() {
+                  _activate(toHome: false);
+                  padOpen = true;
+                }),
+          child: AnimatedSwitcher(
+            duration: padSlide,
+            transitionBuilder: (child, t) => ScaleTransition(
+              scale: t,
+              child: FadeTransition(opacity: t, child: child),
+            ),
+            child: Icon(
+              padOpen ? Icons.check_rounded : Icons.calculate_outlined,
+              key: ValueKey(padOpen),
+              size: 44,
+            ),
+          ),
+        ),
       ),
       appBar: AppBar(
         toolbarHeight: 76,
+        // The list is out of sight: no scrolled tint above the calculator.
+        scrolledUnderElevation: padOpen ? 0 : null,
         centerTitle: true,
         title: Row(
           children: [
@@ -269,81 +279,112 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ],
         ),
       ),
-      body: Column(
-        children: [
-          RateTicker(
-            snapshot: _rates.snapshot,
-            home: home.code,
-            foreign: foreign.code,
-            onSelect: _selectForeign,
-          ),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: () => _rates.refresh(force: true),
-              child: ListView.builder(
-                physics: const AlwaysScrollableScrollPhysics(),
-                // Stray Cats cards: compact at the start and middle, full at the
-                // end. Rows keep their own count for the ledger bands.
-                itemCount: rows.length + 4,
-                itemBuilder: (_, i) {
-                  final mid = rows.length ~/ 2;
-                  if (i == 0 || i == mid + 1) {
-                    return const _StrayCatsCard(compact: true);
-                  }
-                  if (i == rows.length + 2) return const _StrayCatsCard();
-                  if (i == rows.length + 3) {
-                    return _VersionLabel(
-                      home: home.code,
-                      foreign: foreign.code,
-                      rateDate: _rates.snapshot.apiDate,
-                    );
-                  }
-                  final n = i <= mid ? i - 1 : i - 2;
-                  return ColoredBox(
-                    // Ledger bands: every other row (bill and numbers
-                    // together) gets a faint full-width tint.
-                    color: n.isOdd
-                        ? Theme.of(context).colorScheme.primary
-                              .withValues(alpha: 0.05)
-                        : Colors.transparent,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: _rowEdge),
-                      child: _RowTile(
-                        layout: listLayout,
-                        glintKey: (home.code, foreign.code, rate),
-                        row: rows[n],
-                        home: home,
-                        foreign: foreign,
-                        fmt: fmt,
+      body: _body(
+        padSlide,
+        list: Column(
+          children: [
+            RateTicker(
+              snapshot: _rates.snapshot,
+              home: home.code,
+              foreign: foreign.code,
+              onSelect: _selectForeign,
+            ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: () => _rates.refresh(force: true),
+                child: ListView.builder(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  // Stray Cats cards: compact at the start and middle, full at the
+                  // end. Rows keep their own count for the ledger bands.
+                  itemCount: rows.length + 4,
+                  itemBuilder: (_, i) {
+                    final mid = rows.length ~/ 2;
+                    if (i == 0 || i == mid + 1) {
+                      return const _StrayCatsCard(compact: true);
+                    }
+                    if (i == rows.length + 2) return const _StrayCatsCard();
+                    if (i == rows.length + 3) {
+                      return _VersionLabel(
+                        home: home.code,
+                        foreign: foreign.code,
+                        rateDate: _rates.snapshot.apiDate,
+                      );
+                    }
+                    final n = i <= mid ? i - 1 : i - 2;
+                    return ColoredBox(
+                      // Ledger bands: every other row (bill and numbers
+                      // together) gets a faint full-width tint.
+                      color: n.isOdd
+                          ? Theme.of(context).colorScheme.primary
+                                .withValues(alpha: 0.05)
+                          : Colors.transparent,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: _rowEdge,
+                        ),
+                        child: _RowTile(
+                          layout: listLayout,
+                          glintKey: (home.code, foreign.code, rate),
+                          row: rows[n],
+                          home: home,
+                          foreign: foreign,
+                          fmt: fmt,
+                        ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
             ),
-          ),
-          // Closed, the calculator is just the round button; the list gets
-          // the whole screen.
-          // Opening slides the panel up from the bottom edge: its top part
-          // takes up space first, the rest is still below the screen.
-          TweenAnimationBuilder<double>(
-            tween: Tween(end: padOpen ? 1 : 0),
-            duration: padSlide,
-            curve: Curves.easeOutCubic,
-            builder: (_, t, panel) => t == 0
-                ? const SizedBox.shrink()
-                : Align(
-                    key: const Key('calculator'),
-                    alignment: Alignment.topCenter,
-                    heightFactor: t,
-                    child: panel,
-                  ),
-            child: _calculator(fmt, listLayout.size),
-          ),
-        ],
+          ],
+        ),
+        calculator: _calculator(fmt, listLayout.size),
       ),
     );
+    // The back gesture closes the calculator before it leaves the app.
+    return PopScope(
+      canPop: !padOpen,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _closePad();
+      },
+      child: scaffold,
+    );
   }
+
+  /// The ticker and list, with the calculator over them. Opening floats the
+  /// calculator up from the bottom while the list fades away; closing runs the
+  /// same motion backwards. The list keeps its place meanwhile.
+  Widget _body(
+    Duration duration, {
+    required Widget list,
+    required Widget calculator,
+  }) => TweenAnimationBuilder<double>(
+    tween: Tween(end: padOpen ? 1 : 0),
+    duration: duration,
+    curve: Curves.easeInOutCubic,
+    builder: (_, t, _) => Stack(
+      fit: StackFit.expand,
+      children: [
+        Visibility(
+          visible: t < 1,
+          maintainState: true,
+          child: IgnorePointer(
+            ignoring: padOpen,
+            child: Opacity(opacity: 1 - t, child: list),
+          ),
+        ),
+        if (t > 0)
+          FractionalTranslation(
+            translation: Offset(0, 1 - t),
+            child: calculator,
+          ),
+      ],
+    ),
+  );
+
+  /// The calculator button's size, and its gap to the screen's bottom edge.
+  static const _buttonSize = 80.0;
+  static const _buttonGap = 16.0;
 
   static const _centreWidth = 72.0;
 
@@ -454,87 +495,92 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   static const _head = TextStyle(fontSize: 30, fontWeight: FontWeight.w900);
 
+  /// Fills the screen below the app bar: two amount boxes, then the keys.
   /// [numberSize] is the list's number size, so typed amounts match the rows.
   Widget _calculator(NumberFormat fmt, double numberSize) {
     final scheme = Theme.of(context).colorScheme;
-    final amount = digits.isEmpty ? null : int.parse(digits);
+    final total = sum.value;
+
     Widget field(CurrencyInfo c) {
-      final other = c.code == home.code ? foreign : home;
       final isActive = active == c.code;
-      final text = isActive
-          ? (amount == null ? '' : fmt.format(amount))
-          : (amount == null
-                ? ''
-                : fmt.format(
-                    convertWhole(amount, _rateFor(other.code, c.code)),
-                  ));
+      final String text;
+      if (sum.isEmpty) {
+        text = '';
+      } else if (isActive) {
+        text = sum.format(fmt);
+      } else if (total == null) {
+        text = Strings.tooBig;
+      } else {
+        text = fmt.format(convertWhole(total, _rateFor(active, c.code)));
+      }
+      final small = TextStyle(
+        fontSize: 16,
+        color: scheme.onSurfaceVariant,
+        fontWeight: FontWeight.w700,
+      );
       return GestureDetector(
-        onTap: () => setState(() {
-          if (active != c.code) {
-            // Carry the shown value across so switching fields feels natural.
-            if (amount != null) {
-              final v = convertWhole(amount, _rateFor(active, c.code));
-              digits = v <= 0 ? '' : '${v < _maxValue ? v : _maxValue}';
-            }
-            activeHome = c.code == home.code;
-          }
-          padOpen = true;
-        }),
+        key: Key(c.code == home.code ? 'amount-home' : 'amount-foreign'),
+        onTap: () => setState(() => _activate(toHome: c.code == home.code)),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+          height: 88,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           decoration: BoxDecoration(
             color: isActive
                 ? scheme.primaryContainer
                 : scheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(
               color: isActive ? scheme.primary : Colors.transparent,
               width: 2,
             ),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Code and amount shrink together, so a wide amount never
-              // pushes the field past its width.
+              Row(
+                children: [
+                  Text(c.code, style: small),
+                  const SizedBox(width: 12),
+                  // What the sum comes to so far, before "=" is pressed.
+                  if (isActive && sum.hasOperator)
+                    Expanded(
+                      child: Text(
+                        total == null
+                            ? Strings.tooBig
+                            : '= ${fmt.format(total)}',
+                        key: const Key('sum-total'),
+                        textAlign: TextAlign.right,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: small,
+                      ),
+                    ),
+                ],
+              ),
+              // A long amount or sum shrinks to stay inside its box.
               Expanded(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Text(
-                        c.code,
-                        style: TextStyle(
-                          fontSize: 16,
-                          color: scheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      if (text.isEmpty)
-                        Text(
+                  child: text.isEmpty
+                      ? Text(
                           Strings.enterAmount,
                           maxLines: 1,
                           style: TextStyle(
-                            fontSize: 18,
+                            fontSize: 20,
                             color: scheme.onSurfaceVariant.withValues(
                               alpha: 0.6,
                             ),
                           ),
                         )
-                      else
-                        Text(
+                      : Text(
                           text,
+                          maxLines: 1,
                           style: TextStyle(
                             fontSize: numberSize,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
-                    ],
-                  ),
                 ),
               ),
             ],
@@ -543,45 +589,41 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       );
     }
 
+    // Room for the round button below the keys.
+    final below =
+        _buttonSize + 2 * _buttonGap + MediaQuery.paddingOf(context).bottom;
     return Material(
+      key: const Key('calculator'),
       elevation: 8,
       color: scheme.surface,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // One field per line, so big amounts (millions of dong) keep
-              // their full size instead of shrinking to fit half the width.
-              Row(
+      child: LayoutBuilder(
+        // On a very short screen the keys keep a usable height and scroll.
+        builder: (_, box) => SingleChildScrollView(
+          child: SizedBox(
+            height: box.maxHeight < 400 + below ? 400 + below : box.maxHeight,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(12, 8, 12, below),
+              child: Column(
                 children: [
+                  // One box per line, so big amounts (millions of dong) keep
+                  // their full size.
+                  field(home),
+                  const SizedBox(height: 8),
+                  field(foreign),
+                  const SizedBox(height: 8),
                   Expanded(
-                    child: Column(
-                      children: [
-                        field(home),
-                        const SizedBox(height: 6),
-                        field(foreign),
-                      ],
+                    child: NumberPad(
+                      onDigit: (d) => setState(() => sum = sum.digit(d)),
+                      onOperator: (op) =>
+                          setState(() => sum = sum.withOperator(op)),
+                      onEquals: () => setState(() => sum = sum.solve()),
+                      onBackspace: () => setState(() => sum = sum.backspace()),
+                      onClear: () => setState(() => sum = Sum.empty),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: Strings.hidePad,
-                    onPressed: () => setState(() => padOpen = false),
-                    icon: const Icon(Icons.keyboard_arrow_down),
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
-              NumberPad(
-                onDigit: _digit,
-                onBackspace: _backspace,
-                onClear: () => setState(() => digits = ''),
-                onNext: () => setState(() => padOpen = false),
-                nextLabel: Strings.done,
-              ),
-            ],
+            ),
           ),
         ),
       ),
