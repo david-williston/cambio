@@ -243,7 +243,7 @@ void main() {
     (('USD', 'VND'), 24.0),
   ]) {
     testWidgets(
-      'answers share one size and left edge: ${pair.$1} to ${pair.$2}',
+      'prices and answers match, answers share an edge: ${pair.$1} to ${pair.$2}',
       (tester) async {
         reduceMotion(tester);
         SharedPreferences.setMockInitialValues({
@@ -257,6 +257,7 @@ void main() {
         await tester.pump();
         final styles = <(double?, FontWeight?)>{};
         final edges = <double>{};
+        final signs = <int>{};
         var cards = 0;
         var plain = 0;
         for (var i = 0; i < 12; i++) {
@@ -274,12 +275,28 @@ void main() {
             styles.add((style.fontSize, style.fontWeight));
             edges.add(tester.getTopLeft(answer).dx);
           }
+          for (final e in find.byKey(const Key('row-price')).evaluate()) {
+            final style = tester
+                .widget<Text>(
+                  find.descendant(
+                    of: find.byWidget(e.widget),
+                    matching: find.byType(Text),
+                  ),
+                )
+                .style!;
+            styles.add((style.fontSize, style.fontWeight));
+          }
+          for (final e in find.byKey(const Key('row-sign')).evaluate()) {
+            signs.add(tester.getCenter(find.byWidget(e.widget)).dx.round());
+          }
           await tester.drag(
             find.byType(Scrollable).first,
             const Offset(0, -400),
           );
           await tester.pump();
         }
+        // The signs run down the middle of the screen.
+        expect(signs, {206});
         expect((cards > 0, plain > 0), (true, true));
         expect(styles, hasLength(1));
         expect(styles.first.$1, greaterThanOrEqualTo(min));
