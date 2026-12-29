@@ -309,7 +309,7 @@ void main() {
     );
   }
 
-  testWidgets('a tap on a rounded row shows the exact amount for a while', (
+  testWidgets('a tap on a rounded row shows the exact amount until the next', (
     tester,
   ) async {
     reduceMotion(tester);
@@ -360,20 +360,25 @@ void main() {
     expect(on('₫20,000', r'$1.11'), findsOneWidget);
     expect(on('₫20,000', '='), findsOneWidget);
 
-    // Another row takes over: only one is exact at a time.
+    // Another row can be exact as well, and both stay that way.
     await tester.tap(card(r'$5'));
-    await tester.pump();
-    expect(on('₫20,000', r'$1'), findsOneWidget);
+    await tester.pump(const Duration(minutes: 1));
+    expect(on('₫20,000', r'$1.11'), findsOneWidget);
     expect(on(r'$5', '₫90,416'), findsOneWidget);
 
-    // It goes back by itself, or with a second tap.
-    await tester.pump(const Duration(seconds: 6));
-    expect(on(r'$5', '₫90,000'), findsOneWidget);
+    // Also when the sides swap, there and back.
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byTooltip('Swap currencies'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(on('₫20,000', r'$1.11'), findsOneWidget);
+      expect(on(r'$5', '₫90,416'), findsOneWidget);
+    }
+
+    // The next tap puts back that row alone.
     await tester.tap(card(r'$5'));
     await tester.pump();
-    await tester.tap(card(r'$5'));
-    await tester.pump();
     expect(on(r'$5', '₫90,000'), findsOneWidget);
+    expect(on('₫20,000', r'$1.11'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

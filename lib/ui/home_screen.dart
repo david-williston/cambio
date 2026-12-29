@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 
@@ -86,7 +85,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _rates.removeListener(_onRates);
-    _exactTimer?.cancel();
     super.dispose();
   }
 
@@ -99,25 +97,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) _rates.refresh();
   }
 
-  /// The row showing its exact amount, if any. The pair and rate are part of
-  /// it, so a change of either puts the row back.
-  Object? _exactRow;
-  Timer? _exactTimer;
-  static const _exactFor = Duration(seconds: 5);
+  /// The rows showing their exact amount. Each is known by its pair and its
+  /// source value, so it stays exact through a swap or a new rate.
+  final _exactRows = <Object>{};
 
-  Object _rowId(PriceRow r) =>
-      (home.code, foreign.code, rate, r.homeAmount, r.foreignAmount);
-
-  /// A tap on a "≈" row shows the exact amount for a moment; another tap puts
-  /// it back at once.
-  void _toggleExact(PriceRow row) {
-    _exactTimer?.cancel();
-    final id = _rowId(row);
-    setState(() => _exactRow = _exactRow == id ? null : id);
-    // With a screen reader, it stays until the next tap.
-    if (_exactRow == null || MediaQuery.accessibleNavigationOf(context)) return;
-    _exactTimer = Timer(_exactFor, () => setState(() => _exactRow = null));
+  Object _rowId(PriceRow r) {
+    final (c, other) = r.exactSide == ExactSide.home
+        ? (home, foreign)
+        : (foreign, home);
+    return (c.code, other.code, r.exact);
   }
+
+  /// A tap on a "≈" row shows its exact amount until the next tap.
+  void _toggleExact(PriceRow row) => setState(() {
+    final id = _rowId(row);
+    if (!_exactRows.remove(id)) _exactRows.add(id);
+  });
 
   double _swapTurns = 0;
 
@@ -382,7 +377,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     final row = rows[n];
                     return _RowTile(
                       size: numberSize,
-                      exactRate: _exactRow == _rowId(row) ? rate : null,
+                      exactRate: _exactRows.contains(_rowId(row)) ? rate : null,
                       onTap: row.isExact ? null : () => _toggleExact(row),
                       glintKey: (home.code, foreign.code, rate),
                       row: row,
