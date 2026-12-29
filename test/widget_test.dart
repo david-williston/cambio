@@ -450,7 +450,7 @@ void main() {
     expect(find.textContaining(r'$'), findsNothing);
   });
 
-  testWidgets('ticker lists every other currency; tap sets foreign', (
+  testWidgets('ticker shows the four currencies used last; tap sets foreign', (
     tester,
   ) async {
     reduceMotion(tester);
@@ -458,14 +458,36 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('ticker-static')), findsOneWidget);
     expect(find.byKey(const Key('tick-CAD')), findsNothing);
-    // Nine other currencies, with the note after every third.
-    expect(find.text('Approximate rates (offline)'), findsNWidgets(3));
+    expect(find.text('Approximate rates (offline)'), findsOneWidget);
+    List<String> shown() => [
+      for (final c in currencies.values)
+        if (find.byKey(Key('tick-${c.code}')).evaluate().isNotEmpty) c.code,
+    ];
+    // Too few used yet: made up to four, with the chosen one among them.
+    expect(shown(), hasLength(4));
+    expect(shown(), contains('JPY'));
+    // Choosing others pushes out the ones never used.
+    Future<void> pick(String code) async {
+      await tester.tap(find.byKey(const Key('code-foreign')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(Key('pick-$code')));
+      await tester.tap(find.byKey(Key('pick-$code')));
+      await tester.pumpAndSettle();
+    }
+
+    for (final code in ['EUR', 'PEN', 'ETB']) {
+      await pick(code);
+    }
+    expect(shown().toSet(), {'JPY', 'EUR', 'PEN', 'ETB'});
+    final before = shown();
     await tester.ensureVisible(find.byKey(const Key('tick-EUR')));
     await tester.tap(find.byKey(const Key('tick-EUR')));
     await tester.pump();
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString(CurrencyChoice.foreignKey), 'EUR');
     expect(prefs.getString(CurrencyChoice.homeKey), 'CAD');
+    // A tap chooses without changing what is in the ticker.
+    expect(shown(), before);
   });
 
   testWidgets('ticker scrolls on its own, and stops for reduced motion', (
@@ -600,7 +622,13 @@ void main() {
           .map((c) => c.code)
           .where((c) => !['USD', 'ETB', 'MXN', 'JPY'].contains(c)),
     );
-    expect(await CurrencyChoice.loadRecent(), ['USD', 'ETB', 'MXN', 'JPY']);
+    expect(await CurrencyChoice.loadRecent(), [
+      'USD',
+      'ETB',
+      'MXN',
+      'JPY',
+      'CAD',
+    ]);
   });
 
   testWidgets('the calculator floats up while the list fades, and back', (

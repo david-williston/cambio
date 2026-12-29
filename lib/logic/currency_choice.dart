@@ -56,9 +56,29 @@ class CurrencyChoice {
     }
   }
 
-  /// [codes] without repeats, cut to the newest [maxRecent].
+  /// [codes] without repeats, newest first: [maxRecent] and one more, so the
+  /// ticker still has that many once it leaves out home.
   static List<String> newest(Iterable<String> codes) =>
-      codes.toSet().take(maxRecent).toList();
+      codes.toSet().take(maxRecent + 1).toList();
+
+  /// The ticker's [maxRecent] currencies: [foreign] and the ones used last, made
+  /// up with others while few have been used, and never [home]. They keep one
+  /// fixed order, so choosing one doesn't shuffle the ticker.
+  static List<CurrencyInfo> forTicker(
+    List<String> recent, {
+    required String home,
+    required String foreign,
+  }) {
+    final shown = {
+      foreign,
+      ...recent,
+      ...currencies.keys,
+    }.where((code) => code != home).take(maxRecent).toSet();
+    return [
+      for (final c in currencies.values)
+        if (shown.contains(c.code)) c,
+    ];
+  }
 
   /// Every currency for the picker: [recent] codes first, in that order, then
   /// the rest by name.

@@ -35,7 +35,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   CurrencyInfo home = cad;
   CurrencyInfo foreign = jpy;
 
-  /// Codes used last, newest first: the top of the currency picker.
+  /// Codes used last, newest first: the top of the currency picker, and the
+  /// ticker.
   List<String> _recent = const [];
 
   /// Calculator: which currency the typed sum is in, and the sum.
@@ -138,7 +139,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       title: left ? Strings.pickHome : Strings.pickForeign,
       current: current,
       other: other,
-      recent: _recent,
+      recent: _recent.take(CurrencyChoice.maxRecent).toList(),
     );
     if (!mounted || c == null || c.code == current.code) return;
     _remember(c);
@@ -356,6 +357,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         padSlide,
         ticker: RateTicker(
           snapshot: _rates.snapshot,
+          shown: CurrencyChoice.forTicker(
+            _recent,
+            home: home.code,
+            foreign: foreign.code,
+          ),
           home: home.code,
           foreign: foreign.code,
           onSelect: _selectForeign,

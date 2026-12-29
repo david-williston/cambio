@@ -6,21 +6,22 @@ import '../data/rate_repository.dart';
 import '../strings.dart';
 import 'rate_status.dart';
 
-/// A stock-ticker strip: every currency but [home], priced against 1 [home],
-/// with the day change, and after every third one a note of where the rates
-/// come from and when. Scrolls slowly and forever (one Ticker, no rebuilds
+/// A stock-ticker strip: the [shown] currencies, priced against 1 [home], with
+/// the day change if any, then a note of where the rates come from and when. Scrolls slowly and forever (one Ticker, no rebuilds
 /// of anything outside this widget); a static scrollable row when the system
 /// asks for reduced motion. Tapping an item calls [onSelect].
 class RateTicker extends StatefulWidget {
   const RateTicker({
     super.key,
     required this.snapshot,
+    required this.shown,
     required this.home,
     required this.foreign,
     required this.onSelect,
   });
 
   final RateSnapshot snapshot;
+  final List<CurrencyInfo> shown;
   final String home;
   final String foreign;
   final ValueChanged<CurrencyInfo> onSelect;
@@ -73,13 +74,12 @@ class _RateTickerState extends State<RateTicker>
     final s = widget.snapshot;
     final known = s.source != RateSource.bundled;
     return [
-      for (final c in currencies.values)
-        if (c.code != widget.home)
-          _Item(
-            c,
-            formatRate(s.rate(widget.home, c.code)),
-            known ? formatChange(s.changePct(widget.home, c.code)) : null,
-          ),
+      for (final c in widget.shown)
+        _Item(
+          c,
+          formatRate(s.rate(widget.home, c.code)),
+          known ? formatChange(s.changePct(widget.home, c.code)) : null,
+        ),
     ];
   }
 
@@ -101,12 +101,7 @@ class _RateTickerState extends State<RateTicker>
       onTap: () => widget.onSelect(i.currency),
     );
 
-    final tiles = [
-      for (final (n, i) in items.indexed) ...[
-        tile(i),
-        if (n % _notePeriod == _notePeriod - 1) _SourceNote(source),
-      ],
-    ];
+    final tiles = [for (final i in items) tile(i), _SourceNote(source)];
 
     final Widget strip = _reduced
         ? SingleChildScrollView(
@@ -135,13 +130,9 @@ class _RateTickerState extends State<RateTicker>
       ),
     );
   }
-
-  /// Currencies between two notes.
-  static const _notePeriod = 3;
 }
 
-/// Where the rates come from and when, on an outlined card of its own so it
-/// doesn't read as a currency.
+/// Where the rates come from and when, in smaller, paler print than a rate.
 class _SourceNote extends StatelessWidget {
   const _SourceNote(this.text);
 
@@ -155,12 +146,9 @@ class _SourceNote extends StatelessWidget {
       child: Center(
         child: Container(
           key: const Key('ticker-source'),
-          margin: const EdgeInsets.symmetric(horizontal: 6),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            border: Border.all(color: scheme.outlineVariant),
-            borderRadius: BorderRadius.circular(20),
-          ),
+          margin: _ovalMargin,
+          padding: _ovalPadding,
+          decoration: _oval(scheme, selected: false),
           child: Text(
             text,
             maxLines: 1,
@@ -176,6 +164,19 @@ class _SourceNote extends StatelessWidget {
     );
   }
 }
+
+/// The oval around everything in the ticker: filled for the chosen currency.
+const _ovalMargin = EdgeInsets.symmetric(horizontal: 4);
+const _ovalPadding = EdgeInsets.symmetric(horizontal: 12, vertical: 6);
+
+BoxDecoration _oval(ColorScheme scheme, {required bool selected}) =>
+    BoxDecoration(
+      color: selected ? scheme.primaryContainer : null,
+      border: Border.all(
+        color: selected ? scheme.primary : scheme.outlineVariant,
+      ),
+      borderRadius: BorderRadius.circular(20),
+    );
 
 class _Item {
   const _Item(this.currency, this.rate, this.change);
@@ -230,12 +231,9 @@ class _TickerTile extends StatelessWidget {
         onTap: onTap,
         child: Center(
           child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 6),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(
-              color: selected ? scheme.primaryContainer : Colors.transparent,
-              borderRadius: BorderRadius.circular(20),
-            ),
+            margin: _ovalMargin,
+            padding: _ovalPadding,
+            decoration: _oval(scheme, selected: selected),
             child: Text.rich(
               TextSpan(
                 style: base,
@@ -244,13 +242,9 @@ class _TickerTile extends StatelessWidget {
                     text: '${item.currency.flag} ${item.currency.code} ',
                   ),
                   TextSpan(text: item.rate),
-                  const TextSpan(text: ' '),
-                  if (c == null)
-                    TextSpan(
-                      text: '—',
-                      style: TextStyle(color: scheme.onSurfaceVariant),
-                    )
-                  else
+                  // Nothing at all when the rate hasn't moved.
+                  if (c != null) ...[
+                    const TextSpan(text: ' '),
                     WidgetSpan(
                       alignment: PlaceholderAlignment.baseline,
                       baseline: TextBaseline.alphabetic,
@@ -265,6 +259,7 @@ class _TickerTile extends StatelessWidget {
                         ),
                       ),
                     ),
+                  ],
                 ],
               ),
               maxLines: 1,
