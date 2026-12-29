@@ -256,47 +256,36 @@ void main() {
         await tester.pumpWidget(offlineApp());
         await tester.pump();
         final styles = <(double?, FontWeight?)>{};
-        final edges = <double>{};
+        final edges = <int>{};
         final signs = <int>{};
         final ends = <int>{};
         var cards = 0;
         var plain = 0;
         for (var i = 0; i < 12; i++) {
           cards += find.byKey(const Key('bill-card')).evaluate().length;
-          plain += find.byKey(const Key('row-price')).evaluate().length;
-          for (final e in find.byKey(const Key('answer')).evaluate()) {
-            final answer = find.byWidget(e.widget);
-            final style = tester
-                .widget<Text>(
-                  find
-                      .descendant(of: answer, matching: find.byType(Text))
-                      .first,
-                )
-                .style!;
-            styles.add((style.fontSize, style.fontWeight));
-            edges.add(tester.getTopLeft(answer).dx);
-          }
-          for (final e in find.byKey(const Key('row-price')).evaluate()) {
-            final style = tester
-                .widget<Text>(
-                  find.descendant(
-                    of: find.byWidget(e.widget),
-                    matching: find.byType(Text),
-                  ),
-                )
-                .style!;
-            styles.add((style.fontSize, style.fontWeight));
-          }
-          // Prices and the values on banknotes end on one line.
-          for (final key in ['row-price', 'bill-value']) {
+          for (final (key, left) in [
+            ('number-left', true),
+            ('number-right', false),
+          ]) {
             for (final e in find.byKey(Key(key)).evaluate()) {
-              final number = key == 'bill-value'
-                  ? find.byWidget(e.widget)
-                  : find.descendant(
-                      of: find.byWidget(e.widget),
-                      matching: find.byType(Text),
-                    );
-              ends.add(tester.getTopRight(number).dx.round());
+              plain++;
+              final number = find.descendant(
+                of: find.byWidget(e.widget),
+                matching: find.byType(Text),
+              );
+              final style = tester.widget<Text>(number).style!;
+              styles.add((style.fontSize, style.fontWeight));
+              final box = tester.getRect(number);
+              (left ? ends : edges).add((left ? box.right : box.left).round());
+            }
+          }
+          // The value on a banknote keeps to its column's edge.
+          for (final e in find.byKey(const Key('bill-value')).evaluate()) {
+            final box = tester.getRect(find.byWidget(e.widget));
+            if (box.center.dx < 206) {
+              ends.add(box.right.round());
+            } else {
+              edges.add(box.left.round());
             }
           }
           for (final e in find.byKey(const Key('row-sign')).evaluate()) {
@@ -411,7 +400,10 @@ void main() {
           await tester.tap(row.first);
           await tester.pump();
           tapped++;
-          for (final e in find.byKey(const Key('answer')).evaluate()) {
+          for (final e in [
+            ...find.byKey(const Key('number-left')).evaluate(),
+            ...find.byKey(const Key('number-right')).evaluate(),
+          ]) {
             for (final p
                 in find
                     .descendant(
@@ -742,7 +734,7 @@ void main() {
     },
   );
 
-  testWidgets('banknotes sit on cards: note left, worth right', (tester) async {
+  testWidgets("each banknote sits on its own currency's side", (tester) async {
     reduceMotion(tester);
     SharedPreferences.setMockInitialValues({
       CurrencyChoice.homeKey: 'CAD',
@@ -759,23 +751,17 @@ void main() {
     for (final e in cards.evaluate()) {
       final card = find.byWidget(e.widget);
       final bill = find.descendant(of: card, matching: find.byType(BillChip));
-      notes.add(tester.widget<BillChip>(bill).currency.code);
-      expect(
-        tester.getRect(bill).right,
-        lessThan(
-          tester
-              .getRect(
-                find.descendant(of: card, matching: find.byType(Text)).last,
-              )
-              .left,
-        ),
+      final code = tester.widget<BillChip>(bill).currency.code;
+      notes.add(code);
+      final sign = find.descendant(
+        of: card,
+        matching: find.byKey(const Key('row-sign')),
       );
+      // As in the app bar: home on the left, foreign on the right.
+      final onLeft = tester.getCenter(bill).dx < tester.getCenter(sign).dx;
+      expect(onLeft, code == 'CAD', reason: code);
     }
-    // Both currencies' notes are on the same side, and as both use "$", the
-    // card names the currency of the worth.
     expect(notes, {'CAD', 'MXN'});
-    expect(find.text(' CAD'), findsWidgets);
-    expect(find.text(' MXN'), findsWidgets);
   });
 
   testWidgets('a real keyboard types on the open calculator', (tester) async {

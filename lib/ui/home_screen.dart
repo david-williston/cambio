@@ -503,23 +503,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
     final size = fit(
       _numberSize,
-      _Columns.side(width),
+      _Columns.number(width),
       (s) => [
         for (final r in rows) ...[
-          // The price, or the value on the banknote, inside the note's edges.
-          widthOf(
-                r.isBill && r.exactSide == ExactSide.foreign
-                    ? rowLabel(foreign, home, r.exact, fmt)
-                    : rowLabel(home, foreign, r.homeAmount, fmt),
-                s,
-              ) +
-              2 * BillChip.inset,
-          if (_Answer.of(r, home, foreign, fmt) case (
-            :final amount,
-            :final code,
-          ))
-            widthOf(amount, s) +
-                (code == null ? 0 : widthOf(' $code', s * _Answer.codeScale)),
+          widthOf(rowLabel(home, foreign, r.homeAmount, fmt), s),
+          widthOf(rowLabel(foreign, home, r.foreignAmount, fmt), s),
         ],
       ].fold(0.0, math.max),
     );
@@ -682,21 +670,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 }
 
-/// The three columns every line shares, card or not: the banknote or price, the
-/// sign down the middle of the screen, and the answer.
+/// The three columns every line shares, card or not: home on the left and
+/// foreign on the right, as in the app bar, with the sign down the middle.
 abstract final class _Columns {
   /// From the screen's edge to a card, and from there to what is on it.
   static const margin = 12.0;
   static const padding = 12.0;
   static const border = 1.0;
-  static const sign = 68.0;
+  static const sign = 60.0;
 
+  /// The width of a banknote.
   static double side(double screen) =>
       (screen - 2 * (margin + padding + border) - sign) / 2;
+
+  /// The room for a number, on a banknote or not.
+  static double number(double screen) => side(screen) - 2 * BillChip.inset;
 }
 
-/// One line of the cheat sheet: a banknote on its own card, or a plain row for
-/// a price in between.
+/// One line of the cheat sheet: a price in between, or a banknote on a card, on
+/// its own currency's side.
 class _RowTile extends StatelessWidget {
   const _RowTile({
     required this.size,
@@ -713,6 +705,8 @@ class _RowTile extends StatelessWidget {
 
   /// Today's rate while the row shows its exact amount, else null.
   final double? exactRate;
+
+  /// Changes when the pair or the rate does: the converted side shines.
   final Object glintKey;
   final PriceRow row;
   final CurrencyInfo home;
@@ -721,6 +715,10 @@ class _RowTile extends StatelessWidget {
 
   /// Null when the row is exact as it is.
   final VoidCallback? onTap;
+
+  /// The side that stays put when the exact amount shows: the banknote, or home
+  /// in a plain row.
+  ExactSide get _fixed => row.isBill ? row.exactSide : ExactSide.home;
 
   @override
   Widget build(BuildContext context) {
@@ -742,244 +740,183 @@ class _RowTile extends StatelessWidget {
   }
 
   Widget _line(BuildContext context) {
-    if (row.isBill) {
-      return _BillCard(
-        size: size,
-        exactRate: exactRate,
-        glintKey: glintKey,
-        row: row,
-        home: home,
-        foreign: foreign,
-        fmt: fmt,
+    final scheme = Theme.of(context).colorScheme;
+    final line = Row(
+      children: [
+        _side(context, ExactSide.home),
+        _Sign(rounded: !row.isExact && exactRate == null, size: size),
+        _side(context, ExactSide.foreign),
+      ],
+    );
+    if (!row.isBill) {
+      return Padding(
+        // Lines up with what is on the cards.
+        padding: const EdgeInsets.symmetric(
+          horizontal: _Columns.margin + _Columns.padding + _Columns.border,
+          vertical: 6,
+        ),
+        child: line,
       );
     }
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      // Lines up with what is on the cards.
-      padding: const EdgeInsets.symmetric(
-        horizontal: _Columns.margin + _Columns.padding + _Columns.border,
-        vertical: 6,
+    return Container(
+      key: const Key('bill-card'),
+      margin: const EdgeInsets.symmetric(
+        horizontal: _Columns.margin,
+        vertical: 8,
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
-          Container(
-            key: const Key('row-price'),
-            width: _Columns.side(MediaQuery.sizeOf(context).width),
-            // Ends where the values on the banknotes do.
-            padding: const EdgeInsets.only(right: BillChip.inset),
-            child: Align(
-              alignment: Alignment.centerRight,
-              heightFactor: 1,
-              child: _FadingNumber(
-                _HomeScreenState.rowLabel(home, foreign, row.homeAmount, fmt),
-                style: _HomeScreenState.numberStyle(size)
-                    .copyWith(color: scheme.onSurface),
-                align: TextAlign.right,
-              ),
-            ),
-          ),
-          Expanded(
-            child: _Answer(
-              size: size,
-              exactRate: exactRate,
-              glintKey: glintKey,
-              row: row,
-              home: home,
-              foreign: foreign,
-              fmt: fmt,
-            ),
-          ),
-        ],
+      padding: const EdgeInsets.all(_Columns.padding),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.outlineVariant),
       ),
+      child: line,
     );
   }
-}
 
-/// The sign and what a line's banknote or price is worth: the same size, weight
-/// and left edge all the way down the list.
-class _Answer extends StatelessWidget {
-  const _Answer({
-    required this.size,
-    required this.exactRate,
-    required this.glintKey,
-    required this.row,
-    required this.home,
-    required this.foreign,
-    required this.fmt,
-  });
-
-  final double size;
-  final double? exactRate;
-
-  /// Changes when the pair or the rate does: the answer shines.
-  final Object glintKey;
-  final PriceRow row;
-  final CurrencyInfo home;
-  final CurrencyInfo foreign;
-  final NumberFormat fmt;
-
-  static const _signSize = 46.0;
-  static const _circle = 44.0;
-
-  /// The size of the currency code beside a bare amount.
-  static const codeScale = 0.45;
-
-  /// A home banknote is worth so much foreign money, and a foreign one so much
-  /// at home. Plain rows follow the header: home on the left, so the answer is
-  /// foreign. It is rounded for feel, or to the cent given an [exactRate]. The code comes along only when both currencies use the same
-  /// sign, and the amount is therefore bare.
-  static ({String amount, String? code}) of(
-    PriceRow row,
-    CurrencyInfo home,
-    CurrencyInfo foreign,
-    NumberFormat fmt, {
-    double? exactRate,
-  }) {
-    final inHome = row.isBill && row.exactSide == ExactSide.foreign;
-    final c = inHome ? home : foreign;
-    final other = inHome ? foreign : home;
-    return (
-      amount: exactRate == null
-          ? _HomeScreenState.rowLabel(
-              c,
-              other,
-              inHome ? row.homeAmount : row.foreignAmount,
-              fmt,
-            )
-          // What the left side, as shown, comes to at today's rate.
-          : (signFor(c, other) ?? '') +
-                NumberFormat.decimalPatternDigits(
-                  locale: fmt.locale,
-                  decimalDigits: c.decimals,
-                ).format(
-                  inHome
-                      ? row.foreignAmount / exactRate
-                      : row.homeAmount * exactRate,
-                ),
-      code: signFor(c, other) == null ? c.code : null,
+  Widget _side(BuildContext context, ExactSide side) {
+    final left = side == ExactSide.home;
+    final (c, other) = left ? (home, foreign) : (foreign, home);
+    final width = _Columns.side(MediaQuery.sizeOf(context).width);
+    // Every number sits by the sign, so each column has one straight edge.
+    final edge = left ? Alignment.centerRight : Alignment.centerLeft;
+    final converted = side != _fixed;
+    final label = _HomeScreenState.rowLabel(
+      c,
+      other,
+      left ? row.homeAmount : row.foreignAmount,
+      fmt,
     );
+
+    if (row.isBill && !converted) {
+      return Glint(
+        idleEvery: const Duration(seconds: 7),
+        child: BillChip(
+          currency: c,
+          value: row.exact,
+          width: width,
+          label: label,
+          labelStyle: _HomeScreenState.numberStyle(size),
+          labelSide: edge,
+        ),
+      );
+    }
+
+    final exact = converted ? _exact(c, other) : null;
+    final number = _FadingNumber(
+      exact ?? label,
+      style: _HomeScreenState.numberStyle(
+        exact == null ? size : _fitted(context, exact),
+      ).copyWith(color: Theme.of(context).colorScheme.onSurface),
+      align: left ? TextAlign.right : TextAlign.left,
+    );
+    return Container(
+      key: Key(left ? 'number-left' : 'number-right'),
+      width: width,
+      padding: const EdgeInsets.symmetric(horizontal: BillChip.inset),
+      alignment: edge,
+      child: converted
+          ? Glint(
+              trigger: glintKey,
+              onAppear: false,
+              strength: 0.7,
+              child: number,
+            )
+          : number,
+    );
+  }
+
+  /// What the fixed side comes to at today's rate, to the cent, while the row
+  /// shows its exact amount.
+  String? _exact(CurrencyInfo c, CurrencyInfo other) {
+    final rate = exactRate;
+    if (rate == null) return null;
+    final amount =
+        NumberFormat.decimalPatternDigits(
+          locale: fmt.locale,
+          decimalDigits: c.decimals,
+        ).format(
+          _fixed == ExactSide.home
+              ? row.homeAmount * rate
+              : row.foreignAmount / rate,
+        );
+    return '${signFor(c, other) ?? ''}$amount';
   }
 
   /// [size], or less if an exact amount, with its cents, needs more room.
-  double _fitted(BuildContext context, String amount, String? code) {
-    final style = _HomeScreenState.numberStyle(size);
+  double _fitted(BuildContext context, String amount) {
     final tp = TextPainter(
       text: TextSpan(
-        style: DefaultTextStyle.of(context).style.merge(style),
-        children: [
-          TextSpan(text: amount),
-          if (code != null)
-            TextSpan(
-              text: ' $code',
-              style: TextStyle(fontSize: size * codeScale),
-            ),
-        ],
+        text: amount,
+        style: DefaultTextStyle.of(context).style
+            .merge(_HomeScreenState.numberStyle(size)),
       ),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
       maxLines: 1,
     )..layout();
-    final room = _Columns.side(MediaQuery.sizeOf(context).width);
+    final room = _Columns.number(MediaQuery.sizeOf(context).width);
     final fitted = size * math.min(1, room / tp.width * 0.98);
     tp.dispose();
     return fitted;
   }
+}
+
+/// "=", or "≈" in a circle for a rounded amount: tap for the exact one.
+class _Sign extends StatelessWidget {
+  const _Sign({required this.rounded, required this.size});
+
+  final bool rounded;
+
+  /// The size of the numbers beside it.
+  final double size;
+
+  static const _signSize = 46.0;
+  static const _circle = 44.0;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final (:amount, :code) = of(row, home, foreign, fmt, exactRate: exactRate);
-    final rounded = !row.isExact && exactRate == null;
-    final size = exactRate == null ? this.size : _fitted(context, amount, code);
-    final style = _HomeScreenState.numberStyle(size)
-        .copyWith(color: scheme.onSurface);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
-      children: [
-        SizedBox(
-          key: const Key('row-sign'),
-          width: _Columns.sign,
-          // On the shared baseline a bigger sign rides high: bring it down to
-          // the middle of the numbers.
-          child: Transform.translate(
-            offset: Offset(0, (_signSize - this.size) * 0.35),
-            child: Stack(
-              alignment: Alignment.topCenter,
-              clipBehavior: Clip.none,
-              children: [
-                // The circle marks a rounded amount: tap for the exact one.
-                Positioned(
-                  top: _signSize * 0.56 - _circle / 2,
-                  child: AnimatedOpacity(
-                    opacity: rounded ? 1 : 0,
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : const Duration(milliseconds: 250),
-                    child: Container(
-                      width: _circle,
-                      height: _circle,
-                      decoration: BoxDecoration(
-                        color: scheme.primary.withValues(alpha: 0.15),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
+    return SizedBox(
+      key: const Key('row-sign'),
+      width: _Columns.sign,
+      child: Transform.translate(
+        // Digits sit a little above the middle of their line: level with them.
+        offset: Offset(0, 1 - 0.085 * size),
+        child: Stack(
+          alignment: Alignment.topCenter,
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              top: _signSize * 0.56 - _circle / 2,
+              child: AnimatedOpacity(
+                opacity: rounded ? 1 : 0,
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 250),
+                child: Container(
+                  width: _circle,
+                  height: _circle,
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(alpha: 0.15),
+                    shape: BoxShape.circle,
                   ),
                 ),
-                // Never scaled up past its column.
-                MediaQuery.withNoTextScaling(
-                  child: _FadingNumber(
-                    rounded ? '≈' : '=',
-                    align: TextAlign.center,
-                    style: style.copyWith(
-                      fontSize: _signSize,
-                      fontWeight: FontWeight.w900,
-                      color: scheme.primary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        Expanded(
-          child: Align(
-            alignment: Alignment.centerLeft,
-            heightFactor: 1,
-            child: Glint(
-              trigger: glintKey,
-              onAppear: false,
-              strength: 0.7,
-              child: Row(
-                key: const Key('answer'),
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Flexible(
-                    child: _FadingNumber(
-                      amount,
-                      style: style,
-                      align: TextAlign.left,
-                    ),
-                  ),
-                  if (code != null)
-                    Text(
-                      ' $code',
-                      maxLines: 1,
-                      style: style.copyWith(
-                        fontSize: size * codeScale,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                ],
               ),
             ),
-          ),
+            // Never scaled up past its column.
+            MediaQuery.withNoTextScaling(
+              child: _FadingNumber(
+                rounded ? '≈' : '=',
+                align: TextAlign.center,
+                style: _HomeScreenState.numberStyle(
+                  _signSize,
+                ).copyWith(fontWeight: FontWeight.w900, color: scheme.primary),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
@@ -1014,104 +951,6 @@ class _FadingNumber extends StatelessWidget {
       style: style,
     ),
   );
-}
-
-/// A banknote on a white card: the note always on the left, what it is worth
-/// always on the right, whichever currency it is.
-class _BillCard extends StatelessWidget {
-  const _BillCard({
-    required this.size,
-    required this.exactRate,
-    required this.glintKey,
-    required this.row,
-    required this.home,
-    required this.foreign,
-    required this.fmt,
-  });
-
-  final double size;
-  final double? exactRate;
-  final Object glintKey;
-  final PriceRow row;
-  final CurrencyInfo home;
-  final CurrencyInfo foreign;
-  final NumberFormat fmt;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final screen = MediaQuery.sizeOf(context).width;
-    final (note, other) = row.exactSide == ExactSide.home
-        ? (home, foreign)
-        : (foreign, home);
-    final captioned = signFor(note, other) == null;
-    return Container(
-      key: const Key('bill-card'),
-      margin: const EdgeInsets.symmetric(
-        horizontal: _Columns.margin,
-        vertical: 8,
-      ),
-      padding: const EdgeInsets.all(_Columns.padding),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: scheme.outlineVariant),
-      ),
-      child: Row(
-        children: [
-          Glint(
-            idleEvery: const Duration(seconds: 7),
-            child: BillChip(
-              currency: note,
-              value: row.exact,
-              width: _Columns.side(screen),
-              label: _HomeScreenState.rowLabel(note, other, row.exact, fmt),
-              labelStyle: _HomeScreenState.numberStyle(size),
-            ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Transform.translate(
-                  // The big sign makes the line sit low: without a caption
-                  // below, lift it level with the value on the note.
-                  offset: Offset(0, captioned ? 0 : size * 0.265 - 12.2),
-                  child: _Answer(
-                    size: size,
-                    exactRate: exactRate,
-                    glintKey: glintKey,
-                    row: row,
-                    home: home,
-                    foreign: foreign,
-                    fmt: fmt,
-                  ),
-                ),
-                // The note says its own value, unless its sign can't tell
-                // the two currencies apart.
-                if (captioned)
-                  Padding(
-                    padding: const EdgeInsets.only(left: _Columns.sign),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        '${fmt.format(row.exact)} ${note.code}',
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// A small note about the maker's other project: compact (one line) near the

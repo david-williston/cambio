@@ -15,6 +15,7 @@ class BillChip extends StatelessWidget {
     required this.value,
     required this.label,
     required this.labelStyle,
+    required this.labelSide,
     this.width = w,
   });
 
@@ -25,6 +26,9 @@ class BillChip extends StatelessWidget {
   /// chip's own, and a long value shrinks to stay on the note.
   final String label;
   final TextStyle labelStyle;
+
+  /// The end of the note the value sits at: the one by the sign.
+  final Alignment labelSide;
 
   /// Display width; height follows the note's aspect ratio.
   final double width;
@@ -78,8 +82,7 @@ class BillChip extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: inset),
     child: FittedBox(
       fit: BoxFit.scaleDown,
-      // One right edge for every value in the list.
-      alignment: Alignment.centerRight,
+      alignment: labelSide,
       child: Stack(
         children: [
           // A thin black outline, so the value stands out on any note.
