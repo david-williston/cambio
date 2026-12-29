@@ -1,6 +1,8 @@
 name: Deploy site to GitHub Pages
 
-# Publishes site/ (Hugo + PaperMod) whenever it changes on main.
+# Publishes site/ (Hugo + PaperMod) whenever it changes on main, with the web version of
+# the app at /app/. The web version is always built from the newest release tag, so work
+# in progress on main is never published.
 on:
   push:
     branches: [main]
@@ -23,13 +25,33 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
+          fetch-depth: 0   # the release tags
       - uses: peaceiris/actions-hugo@v3
         with:
           hugo-version: "0.163.1"   # pinned, same as the Stray Cats site; bump deliberately (also in site-build.yml)
           extended: true
       - id: pages
         uses: actions/configure-pages@v5
+      # Releases before the web version have no web/ folder: then the site goes out without it.
+      - id: app
+        run: |
+          tag=$(git tag --list 'v*' --sort=-v:refname | head -n 1)
+          git worktree add "$RUNNER_TEMP/app" "$tag"
+          if [ -d "$RUNNER_TEMP/app/web" ]; then echo "web=true" >> "$GITHUB_OUTPUT"; fi
+      # params.webApp shows the "use it in your browser" button.
       - run: hugo --source site --gc --minify --baseURL "${{ steps.pages.outputs.base_url }}/"
+        env:
+          HUGO_PARAMS_WEBAPP: ${{ steps.app.outputs.web || 'false' }}
+      - if: steps.app.outputs.web
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.4"   # bump with the version used for the APK
+          cache: true
+      - if: steps.app.outputs.web
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          flutter build web --release --no-web-resources-cdn --base-href "${{ steps.pages.outputs.base_path }}/app/"
+          cp -R build/web "$GITHUB_WORKSPACE/site/public/app"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ./site/public

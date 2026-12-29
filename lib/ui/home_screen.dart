@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -189,6 +190,51 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   void _closePad() => setState(() => padOpen = false);
 
+  static const _typedOperators = {
+    '+': '+',
+    '-': '−',
+    '*': '×',
+    'x': '×',
+    '/': '÷',
+  };
+
+  /// A real keyboard types on the open calculator: digits, + - * /, Enter or
+  /// "=", Backspace, Delete to clear and Escape to close.
+  KeyEventResult _onKey(FocusNode _, KeyEvent event) {
+    final keyboard = HardwareKeyboard.instance;
+    if (!padOpen ||
+        event is KeyUpEvent ||
+        keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
+    final typed = event.character?.toLowerCase();
+    final digit = typed == null || typed.length != 1
+        ? null
+        : int.tryParse(typed);
+    final op = _typedOperators[typed];
+    final key = event.logicalKey;
+    if (digit != null) {
+      setState(() => sum = sum.digit(digit));
+    } else if (op != null) {
+      setState(() => sum = sum.withOperator(op));
+    } else if (typed == '=' ||
+        key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter) {
+      setState(() => sum = sum.solve());
+    } else if (key == LogicalKeyboardKey.backspace) {
+      setState(() => sum = sum.backspace());
+    } else if (key == LogicalKeyboardKey.delete) {
+      setState(() => sum = Sum.empty);
+    } else if (key == LogicalKeyboardKey.escape) {
+      _closePad();
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
   @override
   Widget build(BuildContext context) {
     final locale = Localizations.localeOf(context).toString();
@@ -335,7 +381,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _closePad();
       },
-      child: scaffold,
+      child: Focus(autofocus: true, onKeyEvent: _onKey, child: scaffold),
     );
   }
 
@@ -1031,8 +1077,11 @@ class _VersionLabel extends StatelessWidget {
         String environmentFor(PackageInfo info) => feedbackEnvironment(
           version: info.version,
           build: info.buildNumber,
-          platform: Platform.operatingSystem,
-          osVersion: Platform.operatingSystemVersion,
+          // A browser has no Platform; it only knows the kind of device.
+          platform: kIsWeb ? 'web' : Platform.operatingSystem,
+          osVersion: kIsWeb
+              ? defaultTargetPlatform.name
+              : Platform.operatingSystemVersion,
           home: home,
           foreign: foreign,
           rateDate: rateDate,

@@ -5,6 +5,7 @@ import 'package:cambio/main.dart';
 import 'package:cambio/ui/bill_chip.dart';
 import 'package:cambio/ui/glint.dart';
 import 'package:cambio/ui/number_pad.dart';
+import 'package:cambio/ui/phone_column.dart';
 import 'package:cambio/ui/rate_ticker.dart';
 
 import 'dart:io';
@@ -634,5 +635,59 @@ void main() {
     expect(notes, {'CAD', 'MXN'});
     expect(find.text(' CAD'), findsWidgets);
     expect(find.text(' MXN'), findsWidgets);
+  });
+
+  testWidgets('a real keyboard types on the open calculator', (tester) async {
+    reduceMotion(tester);
+    await tester.pumpWidget(offlineApp());
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit7, character: '7');
+    await tester.tap(find.byTooltip('Calculator'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tap to enter'), findsNWidgets(2));
+    for (final (key, c) in [
+      (LogicalKeyboardKey.digit2, '2'),
+      (LogicalKeyboardKey.digit5, '5'),
+      (LogicalKeyboardKey.numpad0, '0'),
+      (LogicalKeyboardKey.numpadMultiply, '*'),
+      (LogicalKeyboardKey.digit4, '4'),
+      (LogicalKeyboardKey.digit9, '9'),
+    ]) {
+      await tester.sendKeyEvent(key, character: c);
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    await tester.pump();
+    expect(find.text('250 × 4'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(find.text('1,000'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('calculator')), findsNothing);
+  });
+
+  testWidgets('a wide window keeps a phone-width column in the middle', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    late double told;
+    Widget app() => MaterialApp(
+      builder: (_, child) => PhoneColumn(child: child!),
+      home: Builder(
+        builder: (context) {
+          told = MediaQuery.sizeOf(context).width;
+          return const SizedBox.expand(key: Key('inside'));
+        },
+      ),
+    );
+    await tester.pumpWidget(app());
+    final box = tester.getRect(find.byKey(const Key('inside')));
+    expect((box.width, box.center.dx, told), (460, 700, 460));
+    tester.view.physicalSize = const Size(390, 800);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byKey(const Key('inside'))).width, 390);
+    expect(told, 390);
   });
 }

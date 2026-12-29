@@ -9,6 +9,7 @@ Cambio is built to know as little about you as possible.
 - **No analytics and no ad SDKs.** Nothing tracks what you do in the app.
 - **On your device only.** Cambio stores your currency choice and the cached exchange rates on your device, and nowhere else.
 - **One network request a day.** To fetch rates, the app contacts `open.er-api.com` (from [ExchangeRate-API](https://www.exchangerate-api.com)) once a day. That server sees your IP address, like any web request.
+- **In the browser too.** The web version works the same way and keeps its data in your browser. The page itself comes from GitHub Pages, which sees your IP address when you open it.
 - **Links open in your browser.** Links to straycats.love leave the app and open in your browser.
 
 Questions? Open an issue on [GitHub](https://github.com/david-williston/cambio/issues).

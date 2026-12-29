@@ -9,6 +9,7 @@ Cambio está hecho para saber lo menos posible sobre ti.
 - **Sin analítica ni SDK de anuncios.** Nada rastrea lo que haces en la app.
 - **Solo en tu dispositivo.** Cambio guarda tu elección de moneda y las tasas en caché en tu dispositivo, y en ningún otro sitio.
 - **Una conexión al día.** Para descargar las tasas, la app contacta con `open.er-api.com` (de [ExchangeRate-API](https://www.exchangerate-api.com)) una vez al día. Ese servidor ve tu dirección IP, como cualquier petición web.
+- **También en el navegador.** La versión web funciona igual y guarda sus datos en tu navegador. La página en sí viene de GitHub Pages, que ve tu dirección IP cuando la abres.
 - **Los enlaces se abren en tu navegador.** Los enlaces a straycats.love salen de la app y se abren en tu navegador.
 
 ¿Preguntas? Abre un issue en [GitHub](https://github.com/david-williston/cambio/issues).

@@ -29,10 +29,15 @@ flutter:
     - assets/bills/
     - assets/brand/
     - assets/fonts/OFL-Nunito.txt
+    - assets/fonts/OFL-NotoColorEmoji.txt
   fonts:
     - family: Nunito
       fonts:
         - asset: assets/fonts/Nunito.ttf
+    # The currencies' flags, for browsers (tool/make_flags_font.py).
+    - family: Cambio Flags
+      fonts:
+        - asset: assets/fonts/CambioFlags.ttf
 
 flutter_launcher_icons:
   android: true

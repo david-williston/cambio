@@ -10,6 +10,7 @@ anything outside the list.
 ```bash
 flutter pub get
 flutter run            # Android or iOS
+flutter run -d chrome  # in the browser
 flutter test
 ```
 
@@ -26,7 +27,8 @@ CA$, US$, MX$, COL$; otherwise the plain sign ($, ¥, €, R$, S/, Br).
 Each currency is one `CurrencyInfo` entry in `lib/data/currencies.dart` (name, flag, symbol,
 banknotes, price-tag steps, home range, rounding tiers, an approximate offline rate) plus its
 note images as `assets/bills/<code>_<value>.png` (sources in `docs/BILL_SOURCES.md`). Adding a
-currency is that entry, its images, and adding it to the `currencies` list.
+currency is that entry, its images, adding it to the `currencies` list, and running
+`tool/make_flags_font.py` so its flag shows in the browser.
 
 ## Exchange rates
 
@@ -54,6 +56,18 @@ client and clock) and `lib/logic/rate_controller.dart` (a `ChangeNotifier` for t
 ## Website
 
 The project site (Hugo + PaperMod, English and Spanish) lives in `site/` and is published to GitHub Pages at https://david-williston.github.io/cambio/. Build it locally with `hugo --source site --minify` (clone with `--recurse-submodules` for the theme).
+
+### Web version
+
+The same app runs in the browser at https://david-williston.github.io/cambio/app/, as a
+phone-width column (`lib/ui/phone_column.dart`) with keyboard typing in the calculator.
+`.github/workflows/pages.yml` builds it from the newest `vX.Y.Z` tag, never from `main`, and
+shows the site's button for it. To publish a release's web version, push the tag together with
+the release commit that updates `site/`:
+
+```bash
+git push --atomic origin main vX.Y.Z
+```
 
 ## Versioning and releases
 
