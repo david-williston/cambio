@@ -32,6 +32,7 @@ class CurrencyInfo {
     required this.bills,
     required this.looks,
     required this.roundTo,
+    this.decimals = 2,
     required this.minValue,
     required this.maxValue,
   });
@@ -64,6 +65,9 @@ class CurrencyInfo {
 
   /// "≈" amounts in this currency round to the nearest multiple of this.
   final int roundTo;
+
+  /// Digits after the point in an exact amount: none where nobody uses cents.
+  final int decimals;
 
   /// The rounding step for an amount of about [v] in this currency.
   int stepFor(double v) {
@@ -149,6 +153,7 @@ const jpy = CurrencyInfo(
     10000: BillLook(Color(0xFFA9742F)),
   },
   roundTo: 10,
+  decimals: 0,
   minValue: 90,
   maxValue: 22000,
 );
@@ -214,6 +219,7 @@ const vnd = CurrencyInfo(
     ),
   },
   roundTo: 1000,
+  decimals: 0,
   roundTiers: [(100000, 10000), (500000, 50000), (2000000, 100000)],
   minValue: 15000,
   maxValue: 4000000,
@@ -454,6 +460,7 @@ const cop = CurrencyInfo(
     ),
   },
   roundTo: 100,
+  decimals: 0,
   roundTiers: [(10000, 500), (100000, 1000)],
   minValue: 2000,
   maxValue: 500000,

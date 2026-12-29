@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 
@@ -85,6 +86,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _rates.removeListener(_onRates);
+    _exactTimer?.cancel();
     super.dispose();
   }
 
@@ -95,6 +97,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) _rates.refresh();
+  }
+
+  /// The row showing its exact amount, if any. The pair and rate are part of
+  /// it, so a change of either puts the row back.
+  Object? _exactRow;
+  Timer? _exactTimer;
+  static const _exactFor = Duration(seconds: 5);
+
+  Object _rowId(PriceRow r) =>
+      (home.code, foreign.code, rate, r.homeAmount, r.foreignAmount);
+
+  /// A tap on a "≈" row shows the exact amount for a moment; another tap puts
+  /// it back at once.
+  void _toggleExact(PriceRow row) {
+    _exactTimer?.cancel();
+    final id = _rowId(row);
+    setState(() => _exactRow = _exactRow == id ? null : id);
+    // With a screen reader, it stays until the next tap.
+    if (_exactRow == null || MediaQuery.accessibleNavigationOf(context)) return;
+    _exactTimer = Timer(_exactFor, () => setState(() => _exactRow = null));
   }
 
   double _swapTurns = 0;
@@ -357,10 +379,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       );
                     }
                     final n = i <= mid ? i - 1 : i - 2;
+                    final row = rows[n];
                     return _RowTile(
                       size: numberSize,
+                      exactRate: _exactRow == _rowId(row) ? rate : null,
+                      onTap: row.isExact ? null : () => _toggleExact(row),
                       glintKey: (home.code, foreign.code, rate),
-                      row: rows[n],
+                      row: row,
                       home: home,
                       foreign: foreign,
                       fmt: fmt,
@@ -668,25 +693,52 @@ abstract final class _Columns {
 class _RowTile extends StatelessWidget {
   const _RowTile({
     required this.size,
+    required this.exactRate,
     required this.glintKey,
     required this.row,
     required this.home,
     required this.foreign,
     required this.fmt,
+    required this.onTap,
   });
 
   final double size;
+
+  /// Today's rate while the row shows its exact amount, else null.
+  final double? exactRate;
   final Object glintKey;
   final PriceRow row;
   final CurrencyInfo home;
   final CurrencyInfo foreign;
   final NumberFormat fmt;
 
+  /// Null when the row is exact as it is.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
+    final line = _line(context);
+    if (onTap == null) return line;
+    return Semantics(
+      button: true,
+      onTapHint: Strings.showExact,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          key: const Key('rounded-row'),
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: line,
+        ),
+      ),
+    );
+  }
+
+  Widget _line(BuildContext context) {
     if (row.isBill) {
       return _BillCard(
         size: size,
+        exactRate: exactRate,
         glintKey: glintKey,
         row: row,
         home: home,
@@ -722,6 +774,7 @@ class _RowTile extends StatelessWidget {
           Expanded(
             child: _Answer(
               size: size,
+              exactRate: exactRate,
               glintKey: glintKey,
               row: row,
               home: home,
@@ -740,6 +793,7 @@ class _RowTile extends StatelessWidget {
 class _Answer extends StatelessWidget {
   const _Answer({
     required this.size,
+    required this.exactRate,
     required this.glintKey,
     required this.row,
     required this.home,
@@ -748,6 +802,7 @@ class _Answer extends StatelessWidget {
   });
 
   final double size;
+  final double? exactRate;
 
   /// Changes when the pair or the rate does: the answer shines.
   final Object glintKey;
@@ -757,38 +812,78 @@ class _Answer extends StatelessWidget {
   final NumberFormat fmt;
 
   static const _signSize = 46.0;
+  static const _circle = 44.0;
 
   /// The size of the currency code beside a bare amount.
   static const codeScale = 0.45;
 
   /// A home banknote is worth so much foreign money, and a foreign one so much
   /// at home. Plain rows follow the header: home on the left, so the answer is
-  /// foreign. The code comes along only when both currencies use the same
+  /// foreign. It is rounded for feel, or to the cent given an [exactRate]. The code comes along only when both currencies use the same
   /// sign, and the amount is therefore bare.
   static ({String amount, String? code}) of(
     PriceRow row,
     CurrencyInfo home,
     CurrencyInfo foreign,
-    NumberFormat fmt,
-  ) {
+    NumberFormat fmt, {
+    double? exactRate,
+  }) {
     final inHome = row.isBill && row.exactSide == ExactSide.foreign;
     final c = inHome ? home : foreign;
     final other = inHome ? foreign : home;
     return (
-      amount: _HomeScreenState.rowLabel(
-        c,
-        other,
-        inHome ? row.homeAmount : row.foreignAmount,
-        fmt,
-      ),
+      amount: exactRate == null
+          ? _HomeScreenState.rowLabel(
+              c,
+              other,
+              inHome ? row.homeAmount : row.foreignAmount,
+              fmt,
+            )
+          // What the left side, as shown, comes to at today's rate.
+          : (signFor(c, other) ?? '') +
+                NumberFormat.decimalPatternDigits(
+                  locale: fmt.locale,
+                  decimalDigits: c.decimals,
+                ).format(
+                  inHome
+                      ? row.foreignAmount / exactRate
+                      : row.homeAmount * exactRate,
+                ),
       code: signFor(c, other) == null ? c.code : null,
     );
+  }
+
+  /// [size], or less if an exact amount, with its cents, needs more room.
+  double _fitted(BuildContext context, String amount, String? code) {
+    final style = _HomeScreenState.numberStyle(size);
+    final tp = TextPainter(
+      text: TextSpan(
+        style: DefaultTextStyle.of(context).style.merge(style),
+        children: [
+          TextSpan(text: amount),
+          if (code != null)
+            TextSpan(
+              text: ' $code',
+              style: TextStyle(fontSize: size * codeScale),
+            ),
+        ],
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final room = _Columns.side(MediaQuery.sizeOf(context).width);
+    final fitted = size * math.min(1, room / tp.width * 0.98);
+    tp.dispose();
+    return fitted;
   }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final (:amount, :code) = of(row, home, foreign, fmt);
+    final (:amount, :code) = of(row, home, foreign, fmt, exactRate: exactRate);
+    final rounded = !row.isExact && exactRate == null;
+    final size = exactRate == null ? this.size : _fitted(context, amount, code);
     final style = _HomeScreenState.numberStyle(size)
         .copyWith(color: scheme.onSurface);
     return Row(
@@ -801,17 +896,42 @@ class _Answer extends StatelessWidget {
           // On the shared baseline a bigger sign rides high: bring it down to
           // the middle of the numbers.
           child: Transform.translate(
-            offset: Offset(0, (_signSize - size) * 0.35),
-            child: Text(
-              row.isExact ? '=' : '≈',
-              textAlign: TextAlign.center,
-              // Never scaled up past its column.
-              textScaler: TextScaler.noScaling,
-              style: style.copyWith(
-                fontSize: _signSize,
-                fontWeight: FontWeight.w900,
-                color: scheme.primary,
-              ),
+            offset: Offset(0, (_signSize - this.size) * 0.35),
+            child: Stack(
+              alignment: Alignment.topCenter,
+              clipBehavior: Clip.none,
+              children: [
+                // The circle marks a rounded amount: tap for the exact one.
+                Positioned(
+                  top: _signSize * 0.56 - _circle / 2,
+                  child: AnimatedOpacity(
+                    opacity: rounded ? 1 : 0,
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 250),
+                    child: Container(
+                      width: _circle,
+                      height: _circle,
+                      decoration: BoxDecoration(
+                        color: scheme.primary.withValues(alpha: 0.15),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                ),
+                // Never scaled up past its column.
+                MediaQuery.withNoTextScaling(
+                  child: _FadingNumber(
+                    rounded ? '≈' : '=',
+                    align: TextAlign.center,
+                    style: style.copyWith(
+                      fontSize: _signSize,
+                      fontWeight: FontWeight.w900,
+                      color: scheme.primary,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -869,9 +989,11 @@ class _FadingNumber extends StatelessWidget {
         ? Duration.zero
         : const Duration(milliseconds: 250),
     layoutBuilder: (current, previous) => Stack(
-      alignment: align == TextAlign.right
-          ? Alignment.centerRight
-          : Alignment.centerLeft,
+      alignment: switch (align) {
+        TextAlign.right => Alignment.centerRight,
+        TextAlign.center => Alignment.center,
+        _ => Alignment.centerLeft,
+      },
       children: [...previous, ?current],
     ),
     child: Text(
@@ -890,6 +1012,7 @@ class _FadingNumber extends StatelessWidget {
 class _BillCard extends StatelessWidget {
   const _BillCard({
     required this.size,
+    required this.exactRate,
     required this.glintKey,
     required this.row,
     required this.home,
@@ -898,6 +1021,7 @@ class _BillCard extends StatelessWidget {
   });
 
   final double size;
+  final double? exactRate;
   final Object glintKey;
   final PriceRow row;
   final CurrencyInfo home;
@@ -937,6 +1061,7 @@ class _BillCard extends StatelessWidget {
               children: [
                 _Answer(
                   size: size,
+                  exactRate: exactRate,
                   glintKey: glintKey,
                   row: row,
                   home: home,

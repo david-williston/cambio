@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:cambio/data/currencies.dart';
 import 'package:cambio/data/rate_repository.dart';
 import 'package:cambio/logic/currency_choice.dart';
@@ -7,12 +10,9 @@ import 'package:cambio/ui/glint.dart';
 import 'package:cambio/ui/number_pad.dart';
 import 'package:cambio/ui/phone_column.dart';
 import 'package:cambio/ui/rate_ticker.dart';
-
-import 'dart:io';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -304,6 +304,120 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+  }
+
+  testWidgets('a tap on a rounded row shows the exact amount for a while', (
+    tester,
+  ) async {
+    reduceMotion(tester);
+    SharedPreferences.setMockInitialValues({
+      CurrencyChoice.homeKey: 'VND',
+      CurrencyChoice.foreignKey: 'CAD',
+    });
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    // 20,000 dong is worth 1.11 dollars, and 5 dollars 90,416 dong.
+    await tester.pumpWidget(
+      CambioApp(
+        repository: RateRepository(
+          client: MockClient(
+            (_) async => http.Response(
+              jsonEncode({
+                'result': 'success',
+                'base_code': 'CAD',
+                'time_last_update_unix': 1798502400,
+                'rates': {
+                  for (final c in currencies.values) c.code: c.seedUnitsPerCad,
+                  'VND': 18083.2,
+                },
+              }),
+              200,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    Finder card(String note) => find.ancestor(
+      of: find.text(note),
+      matching: find.byKey(const Key('rounded-row')),
+    );
+    Finder on(String note, String text) =>
+        find.descendant(of: card(note), matching: find.text(text));
+
+    expect(on('20,000 VND', r'$1'), findsOneWidget);
+    expect(on('20,000 VND', '≈'), findsOneWidget);
+    await tester.tap(card('20,000 VND'));
+    await tester.pump();
+    expect(on('20,000 VND', r'$1.11'), findsOneWidget);
+    expect(on('20,000 VND', '='), findsOneWidget);
+
+    // Another row takes over: only one is exact at a time.
+    await tester.tap(card('5 CAD'));
+    await tester.pump();
+    expect(on('20,000 VND', r'$1'), findsOneWidget);
+    expect(on('5 CAD', '₫90,416'), findsOneWidget);
+
+    // It goes back by itself, or with a second tap.
+    await tester.pump(const Duration(seconds: 6));
+    expect(on('5 CAD', '₫90,000'), findsOneWidget);
+    await tester.tap(card('5 CAD'));
+    await tester.pump();
+    await tester.tap(card('5 CAD'));
+    await tester.pump();
+    expect(on('5 CAD', '₫90,000'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final (h, f) in [('MXN', 'CAD'), ('CAD', 'COP'), ('USD', 'MXN')]) {
+    testWidgets('exact amounts fit at text scale 1.3: $h to $f', (
+      tester,
+    ) async {
+      reduceMotion(tester);
+      SharedPreferences.setMockInitialValues({
+        CurrencyChoice.homeKey: h,
+        CurrencyChoice.foreignKey: f,
+      });
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(offlineApp());
+      await tester.pump();
+      var tapped = 0;
+      for (var i = 0; i < 12; i++) {
+        final row = find.byKey(const Key('rounded-row')).hitTestable();
+        if (row.evaluate().isNotEmpty) {
+          await tester.tap(row.first);
+          await tester.pump();
+          tapped++;
+          for (final e in find.byKey(const Key('answer')).evaluate()) {
+            for (final p
+                in find
+                    .descendant(
+                      of: find.byWidget(e.widget),
+                      matching: find.byType(RichText),
+                    )
+                    .evaluate()) {
+              final box = p.renderObject! as RenderParagraph;
+              expect(box.didExceedMaxLines, isFalse);
+              expect(
+                box.getMaxIntrinsicWidth(double.infinity),
+                lessThanOrEqualTo(box.size.width + 0.5),
+              );
+            }
+          }
+        }
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+        await tester.pump();
+      }
+      expect(tapped, greaterThan(3));
+      expect(tester.takeException(), isNull);
+    });
   }
 
   testWidgets('row numbers carry their signs', (tester) async {
