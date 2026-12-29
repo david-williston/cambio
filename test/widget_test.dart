@@ -234,17 +234,16 @@ void main() {
     });
   }
 
-  // Row number size floors on a 412dp phone at text scale 1.0, signs
-  // included (null: none). 28 is the largest a plain row gets.
-  for (final (pair, min, max) in [
-    (('CAD', 'JPY'), 28.0, 44.0),
-    (('CAD', 'COP'), 28.0, 44.0),
-    (('COP', 'CAD'), null, 44.0),
-    (('CAD', 'VND'), 24.0, 44.0),
-    (('USD', 'VND'), null, 44.0),
+  // Smallest answer size on a 412dp phone at text scale 1.0, signs included.
+  for (final (pair, min) in [
+    (('CAD', 'JPY'), 28.0),
+    (('CAD', 'COP'), 24.0),
+    (('COP', 'CAD'), 24.0),
+    (('CAD', 'VND'), 24.0),
+    (('USD', 'VND'), 24.0),
   ]) {
     testWidgets(
-      'one size per list, symbols centred at 1.0: ${pair.$1} to ${pair.$2}',
+      'answers share one size and left edge: ${pair.$1} to ${pair.$2}',
       (tester) async {
         reduceMotion(tester);
         SharedPreferences.setMockInitialValues({
@@ -253,29 +252,27 @@ void main() {
         });
         tester.view.physicalSize = const Size(412 * 2.625, 915 * 2.625);
         tester.view.devicePixelRatio = 2.625;
-        tester.platformDispatcher.textScaleFactorTestValue = 1.0;
         addTearDown(tester.view.reset);
-        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         await tester.pumpWidget(offlineApp());
         await tester.pump();
-        final sizes = <double>{};
-        var checked = 0;
+        final styles = <(double?, FontWeight?)>{};
+        final edges = <double>{};
+        var cards = 0;
+        var plain = 0;
         for (var i = 0; i < 12; i++) {
-          for (final e in find.byKey(const Key('row-symbol')).evaluate()) {
-            final x = tester.getCenter(find.byWidget(e.widget)).dx;
-            expect(x, closeTo(412 / 2, 0.01));
-            checked++;
-          }
-          for (final k in const ['num-left', 'num-right']) {
-            for (final e in find.byKey(Key(k)).evaluate()) {
-              final t = tester.widget<Text>(
-                find.descendant(
-                  of: find.byWidget(e.widget),
-                  matching: find.byType(Text),
-                ),
-              );
-              sizes.add(t.style!.fontSize!);
-            }
+          cards += find.byKey(const Key('bill-card')).evaluate().length;
+          plain += find.byKey(const Key('row-price')).evaluate().length;
+          for (final e in find.byKey(const Key('answer')).evaluate()) {
+            final answer = find.byWidget(e.widget);
+            final style = tester
+                .widget<Text>(
+                  find
+                      .descendant(of: answer, matching: find.byType(Text))
+                      .first,
+                )
+                .style!;
+            styles.add((style.fontSize, style.fontWeight));
+            edges.add(tester.getTopLeft(answer).dx);
           }
           await tester.drag(
             find.byType(Scrollable).first,
@@ -283,12 +280,11 @@ void main() {
           );
           await tester.pump();
         }
-        expect(checked, greaterThan(5));
-        expect(sizes.length, 1);
-        if (min != null) expect(sizes.first, greaterThanOrEqualTo(min));
-        expect(sizes.first, lessThanOrEqualTo(max));
+        expect((cards > 0, plain > 0), (true, true));
+        expect(styles, hasLength(1));
+        expect(styles.first.$1, greaterThanOrEqualTo(min));
+        expect(edges, hasLength(1));
         expect(tester.takeException(), isNull);
-        debugPrint('SIZE ${pair.$1}-${pair.$2}: ${sizes.first}');
       },
     );
   }
@@ -567,39 +563,37 @@ void main() {
     expect(offset(), before);
   });
 
-  testWidgets('the calculator button sits between the number columns', (
-    tester,
-  ) async {
-    reduceMotion(tester);
-    tester.view.physicalSize = const Size(1080, 2424);
-    tester.view.devicePixelRatio = 2.625;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(offlineApp());
-    await tester.pumpAndSettle();
-    final button = tester.getRect(find.byKey(const Key('calculator-button')));
-    final left = tester.getRect(find.byKey(const Key('num-left')).first);
-    final right = tester.getRect(find.byKey(const Key('num-right')).first);
-    expect(button.left, greaterThanOrEqualTo(left.right));
-    expect(button.right, lessThanOrEqualTo(right.left));
+  testWidgets(
+    'the calculator button is centred and clear of the end of the list',
+    (tester) async {
+      reduceMotion(tester);
+      tester.view.physicalSize = const Size(1080, 2424);
+      tester.view.devicePixelRatio = 2.625;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(offlineApp());
+      await tester.pumpAndSettle();
+      final button = tester.getRect(find.byKey(const Key('calculator-button')));
+      expect(button.center.dx, moreOrLessEquals(1080 / 2.625 / 2, epsilon: 1));
 
-    // At the very end of the list, it covers nothing.
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('app-version')),
-      600,
-      scrollable: find
-          .descendant(
-            of: find.byType(RefreshIndicator),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
-    await tester.drag(find.byType(RefreshIndicator), const Offset(0, -2000));
-    await tester.pumpAndSettle();
-    expect(
-      tester.getRect(find.byKey(const Key('app-version'))).bottom,
-      lessThanOrEqualTo(button.top),
-    );
-  });
+      // At the very end of the list, it covers nothing.
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('app-version')),
+        600,
+        scrollable: find
+            .descendant(
+              of: find.byType(RefreshIndicator),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.drag(find.byType(RefreshIndicator), const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.byKey(const Key('app-version'))).bottom,
+        lessThanOrEqualTo(button.top),
+      );
+    },
+  );
 
   testWidgets('banknotes sit on cards: note left, worth right', (tester) async {
     reduceMotion(tester);
