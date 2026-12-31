@@ -21,6 +21,24 @@
     {{- end }}
   </section>
 
+  {{- with $p.video }}
+  <section class="cb-watch">
+    <div class="cb-watch-text">
+      <h2>{{ .title }}</h2>
+      <p class="cb-lead">{{ .body }}</p>
+      {{- with .note }}
+      <p class="cb-watch-note">{{ . }}</p>
+      {{- end }}
+    </div>
+    <div class="cb-phone cb-watch-frame">
+      <video controls playsinline preload="none" width="720" height="1280" poster="{{ "images/cambio-explainer-poster.jpg" | relURL }}" aria-label="{{ .label }}">
+        <source src="{{ "videos/cambio-explainer.mp4" | relURL }}" type="video/mp4">
+        <p>{{ .fallback }} <a href="{{ "videos/cambio-explainer.mp4" | relURL }}" download>{{ .download }}</a></p>
+      </video>
+    </div>
+  </section>
+  {{- end }}
+
   <section class="cb-features">
     <h2>{{ $p.howTitle }}</h2>
     <p class="cb-sub">{{ $p.howSub }}</p>

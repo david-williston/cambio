@@ -10,6 +10,12 @@ webBtn: "Use it in your browser"
 codeBtn: "Code on GitHub"
 privacyBtn: "Privacy"
 whatsNewLabel: "What's new"
+video:
+  title: "See Cambio in 46 seconds"
+  body: "I made Cambio for a trip to Japan. Here's how it shows you what things cost, in your own money."
+  label: "Video: how Cambio works, 46 seconds, narrated in English with English captions"
+  fallback: "Your browser can't play this video."
+  download: "Download it (MP4)"
 howTitle: "How it works"
 howSub: "Round prices, real banknotes, no mental math."
 cards:

@@ -10,6 +10,13 @@ webBtn: "Úsalo en tu navegador"
 codeBtn: "Código en GitHub"
 privacyBtn: "Privacidad"
 whatsNewLabel: "Novedades"
+video:
+  title: "Mira Cambio en 46 segundos"
+  body: "Hice Cambio para un viaje a Japón. Así te muestra cuánto cuestan las cosas, en tu propio dinero."
+  note: "El video está en inglés."
+  label: "Video: cómo funciona Cambio, 46 segundos, narrado en inglés y con subtítulos en inglés"
+  fallback: "Tu navegador no puede reproducir este video."
+  download: "Descárgalo (MP4)"
 howTitle: "Cómo funciona"
 howSub: "Precios redondos, billetes reales, sin cuentas de cabeza."
 cards:

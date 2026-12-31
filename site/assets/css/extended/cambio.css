@@ -40,6 +40,18 @@ h1, h2, h3 { letter-spacing: -0.01em; }
 .cb-phone img { display: block; width: 100%; height: auto; border-radius: 26px; }
 .cb-phone-hero { max-width: 300px; transform: rotate(2.5deg); }
 
+/* The explainer video: tall, in the phone frame, short enough to fit a laptop window. */
+.cb-watch { display: grid; grid-template-columns: auto minmax(0, 420px); justify-content: center; align-items: center; gap: 56px;
+  margin: 0 0 56px; padding: 44px; border-radius: 28px; background: var(--card); border: 1px solid var(--card-line); }
+.cb-watch-text { grid-area: 1 / 2; }
+.cb .cb-watch h2 { text-align: left; text-wrap: balance; }
+.cb-watch .cb-lead { margin: 0; color: var(--secondary); }
+.cb-watch-note { margin: 12px 0 0; color: var(--secondary); font-size: .95rem; }
+/* 349px wide is 620px tall at 9:16; the 14px is the frame. */
+.cb-watch-frame { grid-area: 1 / 1; max-width: none; width: calc(min(349px, 45vh) + 14px); }
+.cb-watch-frame video { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border: 0; border-radius: 26px; }
+.cb-watch-frame:has(video:focus-visible) { outline: 4px solid var(--cambio-green); outline-offset: 3px; }
+
 .cb-sub { text-align: center; max-width: 620px; margin: 0 auto 28px; color: var(--secondary); font-size: 1.05rem; }
 .cb h2 { font-size: clamp(1.5rem, 3vw, 2.1rem); font-weight: 900; text-align: center; margin: 0 0 10px; }
 
@@ -144,6 +156,10 @@ h1, h2, h3 { letter-spacing: -0.01em; }
   .cb-phone-hero { transform: none; }
   .cb-band h2 { text-align: center; }
   .cb-band-text { text-align: center; }
+  .cb-watch { grid-template-columns: minmax(0, 1fr); justify-items: center; padding: 28px 20px; gap: 24px; text-align: center; }
+  .cb-watch-text, .cb-watch-frame { grid-area: auto; }
+  .cb .cb-watch h2 { text-align: center; }
+  .cb-watch-frame { width: min(100%, calc(min(349px, 45vh) + 14px)); }
 }
 @media (max-width: 560px) { .cb-shots { grid-template-columns: 1fr; } .cb-shots .cb-phone { max-width: 220px; transform: none !important; } }
 @media (prefers-reduced-motion: no-preference) {
