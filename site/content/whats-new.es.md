@@ -3,6 +3,13 @@ title: "Novedades"
 description: "Qué cambió en cada versión de Cambio."
 ---
 
+## 1.3.0 (31 de diciembre de 2026)
+
+- **Yuan chino (¥).** China es la undécima moneda, con imágenes de los billetes de 5, 10, 20, 50 y 100 yuanes.
+- **El yen y el yuan, sin confusiones.** Los dos usan el signo ¥, así que cuando conviertes entre ellos el yuan se escribe CN¥.
+
+[Úsalo en tu navegador](https://david-williston.github.io/cambio/app/) · [Descargar el APK](https://github.com/david-williston/cambio/releases/download/v1.3.0/cambio-1.3.0.apk) · [Página de la versión](https://github.com/david-williston/cambio/releases/tag/v1.3.0)
+
 ## 1.2.0 (29 de diciembre de 2026)
 
 - **Busca actualizaciones cuando quieras.** Toca el número de versión en la parte de arriba. Cambio te dice si estás al día (Up to date) o muestra un botón "Update available" que te trae a este sitio.

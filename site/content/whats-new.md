@@ -3,6 +3,13 @@ title: "What's new"
 description: "What changed in each release of Cambio."
 ---
 
+## 1.3.0 (31 December 2026)
+
+- **Chinese yuan (¥).** China is the 11th currency, with pictures of the 5, 10, 20, 50 and 100 yuan notes.
+- **Yen and yuan, told apart.** Both use the ¥ sign, so when you convert between them the yuan is written CN¥.
+
+[Use it in your browser](https://david-williston.github.io/cambio/app/) · [Download the APK](https://github.com/david-williston/cambio/releases/download/v1.3.0/cambio-1.3.0.apk) · [Release page](https://github.com/david-williston/cambio/releases/tag/v1.3.0)
+
 ## 1.2.0 (29 December 2026)
 
 - **Check for an update yourself.** Press the version number at the top. Cambio tells you if you're up to date, or shows an "Update available" button that brings you to this website.
