@@ -237,7 +237,17 @@ void main() {
       }
     }
     expect(currencies.keys.toSet(), {
-      'CAD', 'USD', 'MXN', 'COP', 'BRL', 'PEN', 'EUR', 'ETB', 'JPY', 'VND', //
+      'CAD',
+      'USD',
+      'MXN',
+      'COP',
+      'BRL',
+      'PEN',
+      'EUR',
+      'ETB',
+      'JPY',
+      'VND',
+      'CNY', //
     });
   });
 
@@ -333,6 +343,68 @@ void main() {
       expect(vnd.sign, '₫');
     });
   });
+
+  group('CNY', () {
+    final rows = buildRows(home: cad, foreign: cny, rate: 4.63);
+
+    test('notes in range are bill rows, with no repeated rows', () {
+      for (final n in [5, 10, 20, 50, 100]) {
+        final r = rows.firstWhere(
+          (r) => r.exactSide == ExactSide.foreign && r.exact == n,
+        );
+        expect(r.isBill, isTrue, reason: 'CNY $n');
+      }
+      // The 1 yuan is under CA$0.25: no row for it.
+      expect(
+        rows.any((r) => r.exactSide == ExactSide.foreign && r.exact == 1),
+        isFalse,
+      );
+      final seen = <String>{};
+      for (final r in rows) {
+        expect(seen.add('${r.homeAmount}|${r.foreignAmount}'), isTrue);
+      }
+    });
+
+    test('rounds to 1, then 5 and 10', () {
+      expect(cny.stepFor(99), 1);
+      expect(cny.stepFor(100), 5);
+      expect(cny.stepFor(1000), 10);
+      PriceRow row(int e) =>
+          rows.firstWhere((r) => r.exactSide == ExactSide.home && r.exact == e);
+      expect(row(5).approx, 23); // 23.15
+      expect(row(50).approx, 230); // 231.5 -> 5s
+    });
+
+    test('= only when the number needs no rounding', () {
+      PriceRow c5(double rate) => buildRows(
+        home: cad,
+        foreign: cny,
+        rate: rate,
+      ).firstWhere((r) => r.exactSide == ExactSide.home && r.exact == 5);
+      expect(c5(4.6).isExact, isTrue); // 23 exactly
+      expect(c5(4.63).isExact, isFalse); // 23.15 shown as 23
+    });
+
+    test('CNY home, CAD foreign shows yuan notes and a sign', () {
+      final back = buildRows(home: cny, foreign: cad, rate: 1 / 4.63);
+      expect(
+        back.any((r) => r.isBill && r.exactSide == ExactSide.home),
+        isTrue,
+      );
+      expect(cny.signBeside(cad), '¥');
+    });
+
+    test('CN¥ only when the other side is the yen', () {
+      expect(cny.signBeside(jpy), 'CN¥');
+      expect(jpy.signBeside(cny), '¥');
+      for (final c in currencies.values) {
+        if (c.code != 'JPY') expect(cny.signBeside(c), '¥', reason: c.code);
+        if (c.code != 'CNY') {
+          expect(c.signBeside(cny), c.sign ?? '', reason: c.code);
+        }
+      }
+    });
+  });
 }
 
 void pairsTest() {
@@ -371,6 +443,7 @@ void pairsTest() {
   test('signs: every currency but the letter-only ones has one', () {
     expect([cad, usd, mxn, cop].map((c) => c.sign), everyElement(r'$'));
     expect((jpy.sign, eur.sign, brl.sign, vnd.sign), ('¥', '€', r'R$', '₫'));
+    expect(cny.sign, '¥');
     expect((pen.sign, etb.sign), (null, null));
   });
 }

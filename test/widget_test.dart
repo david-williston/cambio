@@ -101,7 +101,7 @@ void main() {
             (_) async => http.Response(
               '{"result":"success","base_code":"CAD","time_last_update_unix":1796000000,'
               '"rates":{"CAD":1,"USD":0.7,"MXN":10,"COP":2500,"BRL":4,"PEN":2.5,'
-              '"EUR":0.6,"ETB":110,"JPY":100,"VND":18000}}',
+              '"EUR":0.6,"ETB":110,"JPY":100,"VND":18000,"CNY":5}}',
               200,
             ),
           ),
@@ -189,6 +189,10 @@ void main() {
     ('CAD', 'VND'),
     ('VND', 'CAD'),
     ('USD', 'VND'),
+    ('CAD', 'CNY'),
+    ('CNY', 'CAD'),
+    ('JPY', 'CNY'),
+    ('CNY', 'JPY'),
   ]) {
     testWidgets('no overflow at text scale 1.3: ${pair.$1} to ${pair.$2}', (
       tester,
@@ -250,6 +254,9 @@ void main() {
     (('COP', 'CAD'), 24.0),
     (('CAD', 'VND'), 24.0),
     (('USD', 'VND'), 24.0),
+    (('CAD', 'CNY'), 28.0),
+    (('JPY', 'CNY'), 24.0),
+    (('CNY', 'JPY'), 24.0),
   ]) {
     testWidgets(
       'prices and answers match, and each share an edge: ${pair.$1} to ${pair.$2}',
@@ -391,7 +398,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  for (final (h, f) in [('MXN', 'CAD'), ('CAD', 'COP'), ('USD', 'MXN')]) {
+  for (final (h, f) in [
+    ('MXN', 'CAD'),
+    ('CAD', 'COP'),
+    ('USD', 'MXN'),
+    ('JPY', 'CNY'),
+    ('CNY', 'JPY'),
+  ]) {
     testWidgets('exact amounts fit at text scale 1.3: $h to $f', (
       tester,
     ) async {
@@ -470,6 +483,52 @@ void main() {
     )) {
       expect(t.data, startsWith(r'$'));
     }
+  });
+
+  for (final (h, f) in [('JPY', 'CNY'), ('CNY', 'JPY')]) {
+    testWidgets('yen is ¥ and yuan CN¥ together: $h to $f', (tester) async {
+      reduceMotion(tester);
+      SharedPreferences.setMockInitialValues({
+        CurrencyChoice.homeKey: h,
+        CurrencyChoice.foreignKey: f,
+      });
+      await tester.pumpWidget(offlineApp());
+      await tester.pump();
+      var seen = 0;
+      for (var i = 0; i < 6; i++) {
+        for (final (key, code) in [('number-left', h), ('number-right', f)]) {
+          for (final t in tester.widgetList<Text>(
+            find.descendant(
+              of: find.byKey(Key(key)),
+              matching: find.byType(Text),
+            ),
+          )) {
+            seen++;
+            expect(t.data, startsWith(code == 'CNY' ? 'CN¥' : '¥'));
+          }
+        }
+        for (final t in tester.widgetList<Text>(
+          find.byKey(const Key('bill-value')),
+        )) {
+          expect(t.data, matches(r'^(CN)?¥\d'));
+        }
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
+        await tester.pump();
+      }
+      expect(seen, greaterThan(0));
+    });
+  }
+
+  testWidgets('beside any other currency the yuan is plain ¥', (tester) async {
+    reduceMotion(tester);
+    SharedPreferences.setMockInitialValues({
+      CurrencyChoice.homeKey: 'CAD',
+      CurrencyChoice.foreignKey: 'CNY',
+    });
+    await tester.pumpWidget(offlineApp());
+    await tester.pump();
+    expect(find.textContaining('CN¥'), findsNothing);
+    expect(find.textContaining('¥'), findsWidgets);
   });
 
   testWidgets('ticker shows the four currencies used last; tap sets foreign', (

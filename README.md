@@ -17,12 +17,14 @@ flutter test
 ## Currencies
 
 Canadian dollar, US dollar, Mexican peso, Colombian peso, Brazilian real, Peruvian sol, euro,
-Ethiopian birr, Japanese yen and Vietnamese dong. Tap either currency code in the header (it has a small
-chevron) to pick from the list that drops down, sorted by name with the last four used on top; picking the other side's currency swaps the two,
-as does the swap button. The pair is remembered (`shared_preferences`).
+Ethiopian birr, Japanese yen, Vietnamese dong and Chinese yuan. Tap either currency code in the
+header (it has a small chevron) to pick from the list that drops down, sorted by name with the last
+four used on top; picking the other side's currency swaps the two, as does the swap button. The pair
+is remembered (`shared_preferences`).
 
 Every number has its currency's plain sign ($, ¥, €, R$, ₫); each currency keeps to its own
-column, so two that both use `$` can't be mixed up. PEN and ETB have no sign, so they stay bare.
+column, so two that both use `$` can't be mixed up. The yen and the yuan share ¥, so when
+they are the pair the yuan is written CN¥. PEN and ETB have no sign, so they stay bare.
 
 Each currency is one `CurrencyInfo` entry in `lib/data/currencies.dart` (name, flag, symbol,
 banknotes, price-tag steps, home range, rounding tiers, an approximate offline rate) plus its

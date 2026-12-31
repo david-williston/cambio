@@ -29,6 +29,10 @@ Personal-use app. Not for redistribution without checking these terms.
   a sheet photo David supplied (front and back of each note), each upscaled 2x. Small source, so
   slightly soft. Wikimedia Commons has no usable scans of the current State Bank of Vietnam notes.
   The cotton 1,000, 2,000 and 5,000 notes have no images and show as plain colour chips.
+- `cny_5` to `cny_100`: the front of each note, cut from a sheet David supplied and shrunk to
+  480px wide. They are an earlier printing of the fifth series; the notes issued since 2015 (100)
+  and 2019 to 2020 (the rest) have the same portrait and main colours, with small design changes.
+  The 1 yuan note never gets a row, so it has no image.
 
 # Other artwork
 

@@ -791,8 +791,8 @@ class _HomeScreenState extends State<HomeScreen>
       _Columns.number(width),
       (s) => [
         for (final r in rows) ...[
-          widthOf(rowLabel(home, r.homeAmount, fmt), s),
-          widthOf(rowLabel(foreign, r.foreignAmount, fmt), s),
+          widthOf(rowLabel(home, foreign, r.homeAmount, fmt), s),
+          widthOf(rowLabel(foreign, home, r.foreignAmount, fmt), s),
           // All exact: one size that fits the cents too.
           if (_allExact && !r.isExact)
             widthOf(_RowTile.exactLabel(r, home, foreign, rate, fmt), s),
@@ -805,9 +805,13 @@ class _HomeScreenState extends State<HomeScreen>
 
   /// A row number with its sign ("¥1,000", "\$5", or bare "27"). The sign is
   /// part of the text, so it shares the number's size and weight and is
-  /// measured with it.
-  static String rowLabel(CurrencyInfo c, int amount, NumberFormat fmt) =>
-      '${c.sign ?? ''}${fmt.format(amount)}';
+  /// measured with it. It can depend on [other], the currency across the row.
+  static String rowLabel(
+    CurrencyInfo c,
+    CurrencyInfo other,
+    int amount,
+    NumberFormat fmt,
+  ) => '${c.signBeside(other)}${fmt.format(amount)}';
 
   /// Every price and answer in the list.
   static TextStyle numberStyle(double size) => TextStyle(
@@ -1133,6 +1137,7 @@ class _RowTile extends StatelessWidget {
     final converted = side != _fixedSide(row);
     final label = _HomeScreenState.rowLabel(
       c,
+      left ? foreign : home,
       left ? row.homeAmount : row.foreignAmount,
       fmt,
     );
@@ -1188,11 +1193,12 @@ class _RowTile extends StatelessWidget {
   ) {
     final toForeign = _fixedSide(row) == ExactSide.home;
     final c = toForeign ? foreign : home;
+    final other = toForeign ? home : foreign;
     final amount = NumberFormat.decimalPatternDigits(
       locale: fmt.locale,
       decimalDigits: c.decimals,
     ).format(toForeign ? row.homeAmount * rate : row.foreignAmount / rate);
-    return '${c.sign ?? ''}$amount';
+    return '${c.signBeside(other)}$amount';
   }
 
   /// [size], or less if an exact amount, with its cents, needs more room.

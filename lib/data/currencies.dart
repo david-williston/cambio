@@ -45,6 +45,12 @@ class CurrencyInfo {
   /// when the currency has only a letter abbreviation (S/, Br).
   final String? sign;
 
+  /// The sign to write before this currency's numbers when [other] is on the
+  /// other side ('' when it has none). The yen and the yuan share ¥, so where
+  /// they meet the yuan is written CN¥.
+  String signBeside(CurrencyInfo other) =>
+      code == 'CNY' && other.code == 'JPY' ? 'CN¥' : sign ?? '';
+
   /// Bundled fallback rate: units of this currency per 1 CAD. Used only
   /// before any live rate has been fetched.
   final double seedUnitsPerCad;
@@ -223,6 +229,59 @@ const vnd = CurrencyInfo(
   roundTiers: [(100000, 10000), (500000, 50000), (2000000, 100000)],
   minValue: 15000,
   maxValue: 4000000,
+);
+
+/// Chinese yuan (renminbi). The note images are an earlier printing of the
+/// fifth series (see docs/BILL_SOURCES.md). The 1 yuan note is worth too
+/// little to get a row, so it has only a plain colour.
+/// "≈" amounts round like the peso's: 1 yuan under 100, 5 from 100 and 10
+/// from 1,000.
+const cny = CurrencyInfo(
+  code: 'CNY',
+  name: 'Chinese yuan',
+  flag: '🇨🇳',
+  sign: '¥',
+  seedUnitsPerCad: 4.6,
+  steps: [5, 10, 15, 20, 30, 40, 50, 70, 100, 150, 200, 300, 500, 700, 1000],
+  extras: [15, 30, 70, 150, 200, 300, 500, 700, 1000],
+  bills: [1, 5, 10, 20, 50, 100],
+  looks: {
+    1: BillLook(Color(0xFF7A8438)),
+    5: BillLook(
+      Color(0xFF7E4E9E),
+      asset: 'assets/bills/cny_5.png',
+      width: 480,
+      height: 207,
+    ),
+    10: BillLook(
+      Color(0xFF2F66A8),
+      asset: 'assets/bills/cny_10.png',
+      width: 480,
+      height: 233,
+    ),
+    20: BillLook(
+      Color(0xFF8D6440),
+      asset: 'assets/bills/cny_20.png',
+      width: 480,
+      height: 214,
+    ),
+    50: BillLook(
+      Color(0xFF2E8B57),
+      asset: 'assets/bills/cny_50.png',
+      width: 480,
+      height: 224,
+    ),
+    100: BillLook(
+      Color(0xFFC62F2F),
+      asset: 'assets/bills/cny_100.png',
+      width: 480,
+      height: 236,
+    ),
+  },
+  roundTo: 1,
+  roundTiers: [(100, 5), (1000, 10)],
+  minValue: 5,
+  maxValue: 1000,
 );
 
 /// Mexican peso. "≈" amounts round to 1 peso under 100, 5 pesos from 100 and
@@ -671,7 +730,7 @@ const etb = CurrencyInfo(
 /// Every supported currency (the picker sorts them by name). Adding one is a data entry
 /// here (plus its note images in assets/bills/).
 final currencies = <String, CurrencyInfo>{
-  for (final c in const [cad, usd, mxn, cop, brl, pen, eur, etb, jpy, vnd])
+  for (final c in const [cad, usd, mxn, cop, brl, pen, eur, etb, jpy, vnd, cny])
     c.code: c,
 };
 
