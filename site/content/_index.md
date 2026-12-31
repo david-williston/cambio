@@ -49,7 +49,7 @@ cards:
     big: "Every day"
     body: "Rates come from [ExchangeRate-API](https://www.exchangerate-api.com), updated once a day. Cambio fetches the new ones when you open it."
   currencies:
-    title: "10 currencies, and yours could be next"
+    title: "11 currencies, and yours could be next"
     body: "We're adding more. Need one that isn't here? Send us a message and we'll add it within 24 hours."
     button: "Ask for a currency"
     issueTitle: "Please add a currency: "
