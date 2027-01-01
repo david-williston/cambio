@@ -14,7 +14,8 @@ const _body = '''
 {"result":"success","provider":"https://www.exchangerate-api.com",
  "time_last_update_unix":1796000000,"base_code":"CAD",
  "rates":{"CAD":1,"USD":0.7,"MXN":12.9,"COP":2444.7,"BRL":3.89,"PEN":2.44,
-          "EUR":0.62,"ETB":113.6,"JPY":108.4,"VND":18100,"CNY":4.6,"GBP":0.53}}''';
+          "EUR":0.62,"ETB":113.6,"JPY":108.4,"VND":18100,"CNY":4.6,"GBP":0.53,
+          "THB":23.6,"AUD":1.07,"RUB":57.8}}''';
 
 void main() {
   late DateTime clock;
@@ -246,7 +247,8 @@ void main() {
     String body(double jpy, double mxn) =>
         '{"result":"success","base_code":"CAD","time_last_update_unix":1796000000,'
         '"rates":{"CAD":1,"USD":0.7,"MXN":$mxn,"COP":2444.7,"BRL":3.89,'
-        '"PEN":2.44,"EUR":0.62,"ETB":113.6,"JPY":$jpy,"VND":18100,"CNY":4.6}}';
+        '"PEN":2.44,"EUR":0.62,"ETB":113.6,"JPY":$jpy,"VND":18100,"CNY":4.6,'
+        '"THB":23.6,"AUD":1.07,"RUB":57.8,"GBP":0.545}}';
 
     Future<RateSnapshot> fetchAt(DateTime at, String b) async {
       clock = at;

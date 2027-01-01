@@ -247,7 +247,8 @@ void main() {
       'ETB',
       'JPY',
       'VND',
-      'CNY', //
+      'CNY',
+      'THB', //
     });
   });
 
@@ -405,6 +406,43 @@ void main() {
       }
     });
   });
+
+  group('THB', () {
+    final rows = buildRows(home: cad, foreign: thb, rate: 23.6);
+
+    test('notes in range are bill rows, with no repeated rows', () {
+      for (final n in [50, 100, 500, 1000]) {
+        final r = rows.firstWhere(
+          (r) => r.exactSide == ExactSide.foreign && r.exact == n,
+        );
+        expect(r.isBill, isTrue, reason: 'THB $n');
+      }
+      final seen = <String>{};
+      for (final r in rows) {
+        expect(seen.add('${r.homeAmount}|${r.foreignAmount}'), isTrue);
+      }
+    });
+
+    test('rounds to 1, then 5 and 10', () {
+      expect(thb.stepFor(99), 1);
+      expect(thb.stepFor(100), 5);
+      expect(thb.stepFor(1000), 10);
+      PriceRow row(int e) =>
+          rows.firstWhere((r) => r.exactSide == ExactSide.home && r.exact == e);
+      expect(row(5).approx, 120); // 118
+      expect(row(50).approx, 1180);
+    });
+
+    test('THB home, CAD foreign shows baht notes, the 20 too', () {
+      final back = buildRows(home: thb, foreign: cad, rate: 1 / 23.6);
+      expect(
+        back.any(
+          (r) => r.isBill && r.exactSide == ExactSide.home && r.exact == 20,
+        ),
+        isTrue,
+      );
+    });
+  });
 }
 
 void pairsTest() {
@@ -444,6 +482,7 @@ void pairsTest() {
     expect([cad, usd, mxn, cop].map((c) => c.sign), everyElement(r'$'));
     expect((jpy.sign, eur.sign, brl.sign, vnd.sign), ('¥', '€', r'R$', '₫'));
     expect(cny.sign, '¥');
+    expect(thb.sign, '฿');
     expect((pen.sign, etb.sign), (null, null));
   });
 }

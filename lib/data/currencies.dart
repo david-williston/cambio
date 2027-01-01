@@ -284,6 +284,59 @@ const cny = CurrencyInfo(
   maxValue: 1000,
 );
 
+/// Thai baht. The 500 and 1,000 note images are a little smaller than the
+/// others (see docs/BILL_SOURCES.md). "≈" amounts round like the peso's:
+/// 1 baht under 100, 5 from 100 and 10 from 1,000.
+const thb = CurrencyInfo(
+  code: 'THB',
+  name: 'Thai baht',
+  flag: '🇹🇭',
+  sign: '฿',
+  seedUnitsPerCad: 23.6,
+  steps: [
+    20, 30, 50, 70, 100, 150, 200, 300, 400, 500, 700, 1000, 1500, 2000,
+    3000, 4000, 5000, //
+  ],
+  extras: [30, 70, 150, 200, 300, 700, 1500, 2000, 3000, 5000],
+  bills: [20, 50, 100, 500, 1000],
+  looks: {
+    20: BillLook(
+      Color(0xFF5E9455),
+      asset: 'assets/bills/thb_20.png',
+      width: 480,
+      height: 250,
+    ),
+    50: BillLook(
+      Color(0xFF3E74B8),
+      asset: 'assets/bills/thb_50.png',
+      width: 480,
+      height: 240,
+    ),
+    100: BillLook(
+      Color(0xFFC4484E),
+      asset: 'assets/bills/thb_100.png',
+      width: 480,
+      height: 230,
+    ),
+    500: BillLook(
+      Color(0xFF8E5A93),
+      asset: 'assets/bills/thb_500.png',
+      width: 367,
+      height: 169,
+    ),
+    1000: BillLook(
+      Color(0xFFA9743F),
+      asset: 'assets/bills/thb_1000.png',
+      width: 382,
+      height: 170,
+    ),
+  },
+  roundTo: 1,
+  roundTiers: [(100, 5), (1000, 10)],
+  minValue: 20,
+  maxValue: 5000,
+);
+
 /// Mexican peso. "≈" amounts round to 1 peso under 100, 5 pesos from 100 and
 /// 10 pesos from 1,000, so the figure stays honest but never looks fussy.
 const mxn = CurrencyInfo(
@@ -730,7 +783,20 @@ const etb = CurrencyInfo(
 /// Every supported currency (the picker sorts them by name). Adding one is a data entry
 /// here (plus its note images in assets/bills/).
 final currencies = <String, CurrencyInfo>{
-  for (final c in const [cad, usd, mxn, cop, brl, pen, eur, etb, jpy, vnd, cny])
+  for (final c in const [
+    cad,
+    usd,
+    mxn,
+    cop,
+    brl,
+    pen,
+    eur,
+    etb,
+    jpy,
+    vnd,
+    cny,
+    thb,
+  ])
     c.code: c,
 };
 

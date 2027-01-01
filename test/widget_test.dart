@@ -101,7 +101,7 @@ void main() {
             (_) async => http.Response(
               '{"result":"success","base_code":"CAD","time_last_update_unix":1796000000,'
               '"rates":{"CAD":1,"USD":0.7,"MXN":10,"COP":2500,"BRL":4,"PEN":2.5,'
-              '"EUR":0.6,"ETB":110,"JPY":100,"VND":18000,"CNY":5}}',
+              '"EUR":0.6,"ETB":110,"JPY":100,"VND":18000,"CNY":5,"THB":25,"AUD":1.1,"RUB":60,"GBP":0.5}}',
               200,
             ),
           ),
@@ -193,6 +193,8 @@ void main() {
     ('CNY', 'CAD'),
     ('JPY', 'CNY'),
     ('CNY', 'JPY'),
+    ('CAD', 'THB'),
+    ('THB', 'CAD'),
   ]) {
     testWidgets('no overflow at text scale 1.3: ${pair.$1} to ${pair.$2}', (
       tester,
@@ -257,6 +259,7 @@ void main() {
     (('CAD', 'CNY'), 28.0),
     (('JPY', 'CNY'), 24.0),
     (('CNY', 'JPY'), 24.0),
+    (('CAD', 'THB'), 28.0),
   ]) {
     testWidgets(
       'prices and answers match, and each share an edge: ${pair.$1} to ${pair.$2}',
@@ -404,6 +407,7 @@ void main() {
     ('USD', 'MXN'),
     ('JPY', 'CNY'),
     ('CNY', 'JPY'),
+    ('THB', 'CAD'),
   ]) {
     testWidgets('exact amounts fit at text scale 1.3: $h to $f', (
       tester,
@@ -989,7 +993,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(tester.getRect(list).bottom, lessThanOrEqualTo(480));
-    await tester.drag(list, const Offset(0, -600));
+    await tester.drag(list, const Offset(0, -1000));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byKey(const Key('pick-VND')).hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);

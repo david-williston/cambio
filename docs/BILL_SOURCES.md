@@ -33,6 +33,10 @@ Personal-use app. Not for redistribution without checking these terms.
   480px wide. They are an earlier printing of the fifth series; the notes issued since 2015 (100)
   and 2019 to 2020 (the rest) have the same portrait and main colours, with small design changes.
   The 1 yuan note never gets a row, so it has no image.
+- `thb_20`, `thb_50`, `thb_100`: the front of each polymer note, from separate specimen images
+  (marked ตัวอย่าง) David supplied, cropped and shrunk to 480px wide.
+- `thb_500`, `thb_1000`: the front of each note, cut from a sheet of specimens David supplied.
+  Small source, so slightly soft; kept at its own size (under 480px wide).
 
 # Other artwork
 

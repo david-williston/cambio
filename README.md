@@ -17,12 +17,11 @@ flutter test
 ## Currencies
 
 Canadian dollar, US dollar, Mexican peso, Colombian peso, Brazilian real, Peruvian sol, euro,
-Ethiopian birr, Japanese yen, Vietnamese dong and Chinese yuan. Tap either currency code in the
-header (it has a small chevron) to pick from the list that drops down, sorted by name with the last
-four used on top; picking the other side's currency swaps the two, as does the swap button. The pair
-is remembered (`shared_preferences`).
+Ethiopian birr, Japanese yen, Vietnamese dong, Chinese yuan and Thai baht. Tap either currency code in the header (it has a small chevron) to
+pick from the list that drops down, sorted by name with the last four used on top; picking the other
+side's currency swaps the two, as does the swap button. The pair is remembered (`shared_preferences`).
 
-Every number has its currency's plain sign ($, ¥, €, R$, ₫); each currency keeps to its own
+Every number has its currency's plain sign ($, ¥, €, R$, ₫, ฿); each currency keeps to its own
 column, so two that both use `$` can't be mixed up. The yen and the yuan share ¥, so when
 they are the pair the yuan is written CN¥. PEN and ETB have no sign, so they stay bare.
 
@@ -31,6 +30,9 @@ banknotes, price-tag steps, home range, rounding tiers, an approximate offline r
 note images as `assets/bills/<code>_<value>.png` (sources in `docs/BILL_SOURCES.md`). Adding a
 currency is that entry, its images, adding it to the `currencies` list, and running
 `tool/make_flags_font.py` so its flag shows in the browser.
+
+The app's typeface, Nunito (`assets/fonts/Nunito.ttf`, under the OFL), is modified: it had no
+baht sign, so `tool/add_baht_sign.py` draws ฿ from its B and the stroke of its $.
 
 ## Exchange rates
 
