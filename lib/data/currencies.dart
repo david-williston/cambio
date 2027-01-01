@@ -451,6 +451,49 @@ const rub = CurrencyInfo(
   maxValue: 12000,
 );
 
+/// British pound. Price tags like the euro's, but the list stops a little
+/// sooner, as a pound is worth more. The note images are of the backs (see
+/// docs/BILL_SOURCES.md).
+const gbp = CurrencyInfo(
+  code: 'GBP',
+  name: 'British pound',
+  flag: '🇬🇧',
+  sign: '£',
+  seedUnitsPerCad: 0.545,
+  steps: [1, 2, 3, 5, 7, 10, 15, 20, 25, 30, 40, 50, 70, 100],
+  extras: [1, 2, 3, 30],
+  bills: [5, 10, 20, 50],
+  looks: {
+    5: BillLook(
+      Color(0xFF2E87A8),
+      asset: 'assets/bills/gbp_5.png',
+      width: 480,
+      height: 249,
+    ),
+    10: BillLook(
+      Color(0xFFB8693A),
+      asset: 'assets/bills/gbp_10.png',
+      width: 480,
+      height: 253,
+    ),
+    20: BillLook(
+      Color(0xFF75579E),
+      asset: 'assets/bills/gbp_20.png',
+      width: 480,
+      height: 252,
+    ),
+    50: BillLook(
+      Color(0xFFB0445A),
+      asset: 'assets/bills/gbp_50.png',
+      width: 480,
+      height: 257,
+    ),
+  },
+  roundTo: 1,
+  minValue: 0.9,
+  maxValue: 120,
+);
+
 /// Mexican peso. "≈" amounts round to 1 peso under 100, 5 pesos from 100 and
 /// 10 pesos from 1,000, so the figure stays honest but never looks fussy.
 const mxn = CurrencyInfo(
@@ -912,6 +955,7 @@ final currencies = <String, CurrencyInfo>{
     thb,
     aud,
     rub,
+    gbp,
   ])
     c.code: c,
 };

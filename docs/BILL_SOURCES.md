@@ -41,6 +41,9 @@ Personal-use app. Not for redistribution without checking these terms.
   David supplied, shrunk to 480px wide.
 - `rub_50` to `rub_5000`: the front of each note, from screenshots David supplied, cropped and
   shrunk to 480px wide. The 5 and 10 ruble notes never get a row, so they have no images.
+- `gbp_5` to `gbp_50`: the **back** of each polymer note (Churchill, Austen, Turner, Turing),
+  from specimen images (marked SPECIMEN) David supplied, shrunk to 480px wide. The pale border
+  is part of the note.
 
 # Other artwork
 

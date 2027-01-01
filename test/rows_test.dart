@@ -250,7 +250,8 @@ void main() {
       'CNY',
       'THB',
       'AUD',
-      'RUB', //
+      'RUB',
+      'GBP', //
     });
   });
 
@@ -517,6 +518,31 @@ void main() {
       expect((rub.looks[5]!.asset, rub.looks[10]!.asset), (null, null));
     });
   });
+
+  group('GBP', () {
+    final rows = buildRows(home: cad, foreign: gbp, rate: 0.545);
+
+    test('notes in range are bill rows, with no repeated rows', () {
+      for (final n in [5, 10, 20, 50]) {
+        final r = rows.firstWhere(
+          (r) => r.exactSide == ExactSide.foreign && r.exact == n,
+        );
+        expect(r.isBill, isTrue, reason: 'GBP $n');
+      }
+      final seen = <String>{};
+      for (final r in rows) {
+        expect(seen.add('${r.homeAmount}|${r.foreignAmount}'), isTrue);
+      }
+    });
+
+    test('GBP home, CAD foreign shows pound notes', () {
+      final back = buildRows(home: gbp, foreign: cad, rate: 1 / 0.545);
+      expect(
+        back.any((r) => r.isBill && r.exactSide == ExactSide.home),
+        isTrue,
+      );
+    });
+  });
 }
 
 void pairsTest() {
@@ -559,6 +585,7 @@ void pairsTest() {
     expect(thb.sign, '฿');
     expect(aud.sign, r'$');
     expect(rub.sign, '₽');
+    expect(gbp.sign, '£');
     expect((pen.sign, etb.sign), (null, null));
   });
 }
