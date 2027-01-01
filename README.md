@@ -28,7 +28,7 @@ they are the pair the yuan is written CN¥. PEN and ETB have no sign, so they st
 
 Each currency is one `CurrencyInfo` entry in `lib/data/currencies.dart` (name, flag, symbol,
 banknotes, price-tag steps, home range, rounding tiers, an approximate offline rate) plus its
-note images as `assets/bills/<code>_<value>.png` (sources in `docs/BILL_SOURCES.md`). Adding a
+note images as `assets/bills/<code>_<value>.webp` (sources in `docs/BILL_SOURCES.md`). Adding a
 currency is that entry, its images, adding it to the `currencies` list, and running
 `tool/make_flags_font.py` so its flag shows in the browser.
 

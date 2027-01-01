@@ -2,28 +2,31 @@
 
 Personal-use app. Not for redistribution without checking these terms.
 
-- `cad_*.png`: Bank of Canada, copied from Effectivo's local previews.
-- `jpy_1000.png`, `jpy_5000.png`, `jpy_10000.png`: 2024 series, 独立行政法人 国立印刷局
+All are WebP at quality 90, a sixth the size of the PNGs they were made from, which are in the git
+history. Save new ones the same way, about 480px wide.
+
+- `cad_*.webp`: Bank of Canada, copied from Effectivo's local previews.
+- `jpy_1000.webp`, `jpy_5000.webp`, `jpy_10000.webp`: 2024 series, 独立行政法人 国立印刷局
   (National Printing Bureau), via Wikimedia Commons (`File:New_<n>_yen_banknote_obverse.png`).
   Government of Japan Standard Terms of Use 2.0 / CC BY 4.0.
-- `jpy_2000.png`: Series D (Shureimon), Wikimedia Commons
+- `jpy_2000.webp`: Series D (Shureimon), Wikimedia Commons
   `File:2000_yen_banknote_(Series_D),_obverse.png`, 960px thumbnail. Public domain in Japan
   (Copyright Act Art. 13).
-- `mxn_*.png`: Banco de México (Banxico) family G front-side images, from
+- `mxn_*.webp`: Banco de México (Banxico) family G front-side images, from
   banxico.org.mx/multimedia/, copied from Effectivo's local previews (small, low resolution).
   As Effectivo's `docs/bill-images.md` notes, Mexican law (Ley Monetaria art. 17, not verified
   against Banxico) restricts reproducing banknotes without authorization, so these are for
   personal use only and must not ship publicly.
-- `eur_5.png` to `eur_200.png`: Europa series front sides from the ECB's banknote specimen
+- `eur_5.webp` to `eur_200.webp`: Europa series front sides from the ECB's banknote specimen
   images (ecb.europa.eu), copied from Effectivo's local previews (320px wide). Terms of reuse
   not verified here; check the ECB's reproduction rules before redistributing. (No 500: no
   longer issued.)
-- `usd_*.png`, `cop_*.png`, `brl_*.png`, `pen_*.png`: copied from Effectivo's local previews
+- `usd_*.webp`, `cop_*.webp`, `brl_*.webp`, `pen_*.webp`: copied from Effectivo's local previews
   (320px wide). Effectivo says its images come from each central bank's own website (the US
   from uscurrency.gov); the exact pages for COP (Banco de la Republica), BRL (Banco Central do
   Brasil) and PEN (BCRP) are not recorded there. Each country has its own reproduction rules;
   check them before redistributing.
-- `etb_*.png`: copied from Effectivo's local previews. The 2020-series 10, 50, 100 and 200 are
+- `etb_*.webp`: copied from Effectivo's local previews. The 2020-series 10, 50, 100 and 200 are
   CC0 scans from Wikimedia Commons; the source of the older 5 and 1 is not recorded.
 - `vnd_10000` to `vnd_500000`: the obverse (Ho Chi Minh side) of the six polymer notes, cut from
   a sheet photo David supplied (front and back of each note), each upscaled 2x. Small source, so

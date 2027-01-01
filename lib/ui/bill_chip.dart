@@ -7,7 +7,7 @@ import '../data/currencies.dart';
 /// we have one, otherwise a coloured rounded rectangle.
 ///
 /// Images are CAD ones listed in [BillLook.asset], or, for any currency, a
-/// file named assets/bills/`<code>_<value>.png` if it exists in the bundle.
+/// file named assets/bills/`<code>_<value>.webp` if it exists in the bundle.
 class BillChip extends StatelessWidget {
   const BillChip({
     super.key,
@@ -54,7 +54,8 @@ class BillChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = currency.looks[value];
     if (look == null) return const SizedBox.shrink();
-    final convention = 'assets/bills/${currency.code.toLowerCase()}_$value.png';
+    final convention =
+        'assets/bills/${currency.code.toLowerCase()}_$value.webp';
     final explicit = look.asset;
     if (explicit != null) return _image(explicit, look.rotate, look);
     return FutureBuilder<Set<String>>(
