@@ -249,7 +249,8 @@ void main() {
       'VND',
       'CNY',
       'THB',
-      'AUD', //
+      'AUD',
+      'RUB', //
     });
   });
 
@@ -469,6 +470,53 @@ void main() {
       );
     });
   });
+
+  group('RUB', () {
+    final rows = buildRows(home: cad, foreign: rub, rate: 57.8);
+
+    test('notes in range are bill rows, with no repeated rows', () {
+      for (final n in [100, 200, 500, 1000, 2000, 5000]) {
+        final r = rows.firstWhere(
+          (r) => r.exactSide == ExactSide.foreign && r.exact == n,
+        );
+        expect(r.isBill, isTrue, reason: 'RUB $n');
+      }
+      final seen = <String>{};
+      for (final r in rows) {
+        expect(seen.add('${r.homeAmount}|${r.foreignAmount}'), isTrue);
+      }
+    });
+
+    test('rounds to 1, then 5, 10 and 100', () {
+      expect(rub.stepFor(99), 1);
+      expect(rub.stepFor(100), 5);
+      expect(rub.stepFor(1000), 10);
+      expect(rub.stepFor(10000), 100);
+    });
+
+    test('the 5 and 10 rubles never get a row, and have no image', () {
+      for (final other in currencies.values.where((c) => c.code != 'RUB')) {
+        for (final (h, f) in [(other, rub), (rub, other)]) {
+          final rows = buildRows(
+            home: h,
+            foreign: f,
+            rate: rateFor(h.code, f.code),
+          );
+          expect(
+            rows.any(
+              (r) =>
+                  r.isBill &&
+                  (r.exactSide == ExactSide.home ? h : f) == rub &&
+                  r.exact < 50,
+            ),
+            isFalse,
+            reason: '${h.code}->${f.code}',
+          );
+        }
+      }
+      expect((rub.looks[5]!.asset, rub.looks[10]!.asset), (null, null));
+    });
+  });
 }
 
 void pairsTest() {
@@ -510,6 +558,7 @@ void pairsTest() {
     expect(cny.sign, '¥');
     expect(thb.sign, '฿');
     expect(aud.sign, r'$');
+    expect(rub.sign, '₽');
     expect((pen.sign, etb.sign), (null, null));
   });
 }

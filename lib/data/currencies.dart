@@ -384,6 +384,73 @@ const aud = CurrencyInfo(
   maxValue: 200,
 );
 
+/// Russian ruble. The 5 and 10 ruble notes are worth too little to get a
+/// row, so they have only a plain colour. "≈" amounts round to 1 ruble under
+/// 100, 5 from 100, 10 from 1,000 and 100 from 10,000.
+const rub = CurrencyInfo(
+  code: 'RUB',
+  name: 'Russian ruble',
+  flag: '🇷🇺',
+  sign: '₽',
+  seedUnitsPerCad: 57.8,
+  steps: [
+    50, 100, 150, 200, 300, 500, 700, 1000, 1500, 2000, 3000, 4000, 5000,
+    7000, 10000, //
+  ],
+  extras: [150, 300, 700, 1500, 3000, 4000, 7000, 10000],
+  bills: [5, 10, 50, 100, 200, 500, 1000, 2000, 5000],
+  looks: {
+    5: BillLook(Color(0xFF6E8A72)),
+    10: BillLook(Color(0xFF7D7466)),
+    50: BillLook(
+      Color(0xFF5F7890),
+      asset: 'assets/bills/rub_50.png',
+      width: 480,
+      height: 205,
+    ),
+    100: BillLook(
+      Color(0xFF8C7048),
+      asset: 'assets/bills/rub_100.png',
+      width: 480,
+      height: 207,
+    ),
+    200: BillLook(
+      Color(0xFF4C9A52),
+      asset: 'assets/bills/rub_200.png',
+      width: 480,
+      height: 207,
+    ),
+    500: BillLook(
+      Color(0xFF85639A),
+      asset: 'assets/bills/rub_500.png',
+      width: 480,
+      height: 207,
+    ),
+    1000: BillLook(
+      Color(0xFF4F8587),
+      asset: 'assets/bills/rub_1000.png',
+      width: 480,
+      height: 211,
+    ),
+    2000: BillLook(
+      Color(0xFF2F74B5),
+      asset: 'assets/bills/rub_2000.png',
+      width: 480,
+      height: 211,
+    ),
+    5000: BillLook(
+      Color(0xFFC4663C),
+      asset: 'assets/bills/rub_5000.png',
+      width: 480,
+      height: 211,
+    ),
+  },
+  roundTo: 1,
+  roundTiers: [(100, 5), (1000, 10), (10000, 100)],
+  minValue: 50,
+  maxValue: 12000,
+);
+
 /// Mexican peso. "≈" amounts round to 1 peso under 100, 5 pesos from 100 and
 /// 10 pesos from 1,000, so the figure stays honest but never looks fussy.
 const mxn = CurrencyInfo(
@@ -844,6 +911,7 @@ final currencies = <String, CurrencyInfo>{
     cny,
     thb,
     aud,
+    rub,
   ])
     c.code: c,
 };
