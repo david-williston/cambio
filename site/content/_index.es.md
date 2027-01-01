@@ -50,7 +50,7 @@ cards:
     big: "Cada día"
     body: "Las tasas vienen de [ExchangeRate-API](https://www.exchangerate-api.com), que las actualiza una vez al día. Cambio descarga las nuevas cuando lo abres."
   currencies:
-    title: "11 monedas, y la tuya puede ser la próxima"
+    title: "15 monedas, y la tuya puede ser la próxima"
     body: "Vamos a añadir más. ¿Necesitas una que no está? Envíanos un mensaje y la añadimos en 24 horas."
     button: "Pedir una moneda"
     issueTitle: "Por favor, añade una moneda: "
