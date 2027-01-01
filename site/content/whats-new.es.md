@@ -3,6 +3,13 @@ title: "Novedades"
 description: "Qué cambió en cada versión de Cambio."
 ---
 
+## 1.4.0 (2 de enero de 2027)
+
+- **Cuatro monedas nuevas.** Con el baht tailandés (฿), el dólar australiano ($), el rublo ruso (₽) y la libra esterlina (£), Cambio llega a 15 monedas. Cada una trae imágenes de sus billetes.
+- **Una app más ligera.** Las imágenes de los billetes ocupan mucho menos, así que la descarga pesa menos incluso con las nuevas.
+
+[Úsalo en tu navegador](https://david-williston.github.io/cambio/app/) · [Descargar el APK](https://github.com/david-williston/cambio/releases/download/v1.4.0/cambio-1.4.0.apk) · [Página de la versión](https://github.com/david-williston/cambio/releases/tag/v1.4.0)
+
 ## 1.3.0 (31 de diciembre de 2026)
 
 - **Yuan chino (¥).** China es la undécima moneda, con imágenes de los billetes de 5, 10, 20, 50 y 100 yuanes.
