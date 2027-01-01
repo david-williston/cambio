@@ -337,6 +337,53 @@ const thb = CurrencyInfo(
   maxValue: 5000,
 );
 
+/// Australian dollar, with the Canadian dollar's price tags and range.
+const aud = CurrencyInfo(
+  code: 'AUD',
+  name: 'Australian dollar',
+  flag: '🇦🇺',
+  sign: r'$',
+  seedUnitsPerCad: 1.07,
+  steps: [1, 2, 3, 5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 100, 150, 200],
+  extras: [1, 2, 150, 200],
+  bills: [5, 10, 20, 50, 100],
+  looks: {
+    5: BillLook(
+      Color(0xFF9A62A8),
+      asset: 'assets/bills/aud_5.png',
+      width: 480,
+      height: 240,
+    ),
+    10: BillLook(
+      Color(0xFF3585B8),
+      asset: 'assets/bills/aud_10.png',
+      width: 480,
+      height: 227,
+    ),
+    20: BillLook(
+      Color(0xFFD2533F),
+      asset: 'assets/bills/aud_20.png',
+      width: 480,
+      height: 217,
+    ),
+    50: BillLook(
+      Color(0xFFB8912C),
+      asset: 'assets/bills/aud_50.png',
+      width: 480,
+      height: 207,
+    ),
+    100: BillLook(
+      Color(0xFF4C9A52),
+      asset: 'assets/bills/aud_100.png',
+      width: 480,
+      height: 198,
+    ),
+  },
+  roundTo: 1,
+  minValue: 0.9,
+  maxValue: 200,
+);
+
 /// Mexican peso. "≈" amounts round to 1 peso under 100, 5 pesos from 100 and
 /// 10 pesos from 1,000, so the figure stays honest but never looks fussy.
 const mxn = CurrencyInfo(
@@ -796,6 +843,7 @@ final currencies = <String, CurrencyInfo>{
     vnd,
     cny,
     thb,
+    aud,
   ])
     c.code: c,
 };

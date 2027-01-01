@@ -195,6 +195,8 @@ void main() {
     ('CNY', 'JPY'),
     ('CAD', 'THB'),
     ('THB', 'CAD'),
+    ('CAD', 'AUD'),
+    ('AUD', 'CAD'),
   ]) {
     testWidgets('no overflow at text scale 1.3: ${pair.$1} to ${pair.$2}', (
       tester,
@@ -260,6 +262,7 @@ void main() {
     (('JPY', 'CNY'), 24.0),
     (('CNY', 'JPY'), 24.0),
     (('CAD', 'THB'), 28.0),
+    (('CAD', 'AUD'), 28.0),
   ]) {
     testWidgets(
       'prices and answers match, and each share an edge: ${pair.$1} to ${pair.$2}',
@@ -408,6 +411,7 @@ void main() {
     ('JPY', 'CNY'),
     ('CNY', 'JPY'),
     ('THB', 'CAD'),
+    ('AUD', 'CAD'),
   ]) {
     testWidgets('exact amounts fit at text scale 1.3: $h to $f', (
       tester,

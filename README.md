@@ -17,7 +17,7 @@ flutter test
 ## Currencies
 
 Canadian dollar, US dollar, Mexican peso, Colombian peso, Brazilian real, Peruvian sol, euro,
-Ethiopian birr, Japanese yen, Vietnamese dong, Chinese yuan and Thai baht. Tap either currency code in the header (it has a small chevron) to
+Ethiopian birr, Japanese yen, Vietnamese dong, Chinese yuan, Thai baht and Australian dollar. Tap either currency code in the header (it has a small chevron) to
 pick from the list that drops down, sorted by name with the last four used on top; picking the other
 side's currency swaps the two, as does the swap button. The pair is remembered (`shared_preferences`).
 

@@ -37,6 +37,8 @@ Personal-use app. Not for redistribution without checking these terms.
   (marked ตัวอย่าง) David supplied, cropped and shrunk to 480px wide.
 - `thb_500`, `thb_1000`: the front of each note, cut from a sheet of specimens David supplied.
   Small source, so slightly soft; kept at its own size (under 480px wide).
+- `aud_5` to `aud_100`: one side of each polymer note, from specimen images (marked SPECIMEN)
+  David supplied, shrunk to 480px wide.
 
 # Other artwork
 

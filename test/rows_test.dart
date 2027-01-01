@@ -248,7 +248,8 @@ void main() {
       'JPY',
       'VND',
       'CNY',
-      'THB', //
+      'THB',
+      'AUD', //
     });
   });
 
@@ -443,6 +444,31 @@ void main() {
       );
     });
   });
+
+  group('AUD', () {
+    final rows = buildRows(home: cad, foreign: aud, rate: 1.07);
+
+    test('notes in range are bill rows, with no repeated rows', () {
+      for (final n in [5, 10, 20, 50, 100]) {
+        final r = rows.firstWhere(
+          (r) => r.exactSide == ExactSide.foreign && r.exact == n,
+        );
+        expect(r.isBill, isTrue, reason: 'AUD $n');
+      }
+      final seen = <String>{};
+      for (final r in rows) {
+        expect(seen.add('${r.homeAmount}|${r.foreignAmount}'), isTrue);
+      }
+    });
+
+    test('AUD home, CAD foreign shows Australian notes', () {
+      final back = buildRows(home: aud, foreign: cad, rate: 1 / 1.07);
+      expect(
+        back.any((r) => r.isBill && r.exactSide == ExactSide.home),
+        isTrue,
+      );
+    });
+  });
 }
 
 void pairsTest() {
@@ -483,6 +509,7 @@ void pairsTest() {
     expect((jpy.sign, eur.sign, brl.sign, vnd.sign), ('¥', '€', r'R$', '₫'));
     expect(cny.sign, '¥');
     expect(thb.sign, '฿');
+    expect(aud.sign, r'$');
     expect((pen.sign, etb.sign), (null, null));
   });
 }
